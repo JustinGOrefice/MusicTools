@@ -6,7 +6,7 @@ the same seed and settings always give the same pattern.
 """
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from random import Random
 
@@ -20,7 +20,7 @@ from musictools.drums.pattern import (
     Instrument,
     repeat,
 )
-from musictools.drums.presets import Style
+from musictools.drums.presets import Preset, Style
 from musictools.feel import (
     SIXTEENTH,
     STRAIGHT,
@@ -264,3 +264,26 @@ def apply_feel(pattern: DrumPattern, feel: Feel, seed: int, bars: int | None = N
     played = rolls(played, rng, feel.rolls)
     played = swing(played, feel.swing, feel.swing_unit)
     return nudge(played, rng, feel.timing_spread)
+
+
+def play_preset(
+    preset: Preset,
+    seed: int,
+    bars: int | None = None,
+    *,
+    swing: int | None = None,
+    rolls: float | None = None,
+) -> DrumPattern:
+    """A preset played with its style's feel, as `drums generate` plays it: out to `bars`,
+    with `swing` and `rolls` in place of the style's if given.
+
+    The same preset, seed, bars, swing and rolls always give the same pattern, so another
+    part, such as a bass line, can be made to fit drums already written.
+    """
+    feel = STYLE_FEELS[preset.style]
+    feel = replace(
+        feel,
+        swing=feel.swing if swing is None else swing,
+        rolls=feel.rolls if rolls is None else rolls,
+    )
+    return apply_feel(preset.pattern, feel, seed, bars)

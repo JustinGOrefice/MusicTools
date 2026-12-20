@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Callable, Sequence
 
 from musictools import __version__
+from musictools.bass import cli as bass
 from musictools.drums import cli as drums
 from musictools.melody import cli as melody
 
@@ -17,6 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(metavar="COMMAND", required=True)
     drums.add_parser(commands)
     melody.add_parser(commands)
+    bass.add_parser(commands)
     return parser
 
 

@@ -19,7 +19,7 @@ def check_int(value: int, what: str) -> int:
     return value
 
 
-def _check_share(value: float, what: str, *, zero: bool = True) -> None:
+def check_share(value: float, what: str, *, zero: bool = True) -> None:
     """Check that a setting is a number from 0 to 1, or above 0 when `zero` is false."""
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise TypeError(f"{what} must be a number from 0 to 1, not {value!r}")
@@ -72,18 +72,18 @@ class MotifSettings:
             raise ValueError(f"bars must be 1 or 2, not {self.bars}")
         if not isinstance(self.grid, Grid):
             raise TypeError(f"grid must be a Grid, such as Grid.TRIPLET, not {self.grid!r}")
-        _check_share(self.density, "density", zero=False)
-        _check_share(self.syncopation, "syncopation")
+        check_share(self.density, "density", zero=False)
+        check_share(self.syncopation, "syncopation")
         check_int(self.octave, "octave")
         _check_within(self.span, "span", _SPANS)
-        _check_share(self.leaps, "leaps")
+        check_share(self.leaps, "leaps")
         _check_within(self.largest_leap, "largest_leap", _LEAPS)
-        _check_share(self.repeats, "repeats")
-        _check_share(self.arpeggio, "arpeggio")
+        check_share(self.repeats, "repeats")
+        check_share(self.arpeggio, "arpeggio")
         moves = self.leaps + self.repeats + self.arpeggio
         if moves > 1:
             raise ValueError(f"leaps, repeats and arpeggio must add up to at most 1, not {moves}")
-        _check_share(self.staccato, "staccato")
+        check_share(self.staccato, "staccato")
 
     def pitch_range(self, key: Key) -> tuple[int, int]:
         """The lowest and highest pitch a motif in `key` may use: the tonic in `octave`,

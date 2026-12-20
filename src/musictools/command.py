@@ -8,7 +8,8 @@ import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-from musictools.drums.presets import Style
+from musictools.drums.presets import Preset, Style, get_preset
+from musictools.theory import Chord, Key, Numeral, parse_progression
 
 LOWEST_BPM, HIGHEST_BPM = 20, 999
 """Ableton Live's tempo range."""
@@ -17,6 +18,8 @@ SEEDS = 10_000
 SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
 """What a folder given on the command line can end with, as in `beats/`."""
 MIDI_SUFFIXES = (".mid", ".midi")
+LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 8
+"""The octaves of the MIDI range, numbered as in Ableton Live, where middle C is C3."""
 STYLE_NAMES = ", ".join(style.value for style in Style)
 
 
@@ -73,11 +76,49 @@ def style_named(text: str) -> Style:
         raise argparse.ArgumentTypeError(str(error)) from None
 
 
+def preset_named(text: str) -> Preset:
+    """An option type for a drum preset, by name."""
+    try:
+        return get_preset(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def progression(text: str) -> tuple[Chord | Numeral, ...]:
+    """An option type for a chord progression, as numerals or chord names. Which chords
+    numerals name waits for the key."""
+    try:
+        return parse_progression(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def key_name(key: Key) -> str:
+    """A key as it goes in a file name, such as F#-harmonic-minor."""
+    return "-".join([key.tonic, *key.scale.name.split()])
+
+
 def names_folder(out: str) -> bool:
     """Whether `--out` names a folder rather than a file: it does unless it ends in .mid,
     and always if it ends in a separator, like `beats/`, or is a folder already."""
     path = Path(out)  # Path drops a trailing separator, so check the text for one first
     return out.endswith(SEPARATORS) or path.is_dir() or path.suffix.lower() not in MIDI_SUFFIXES
+
+
+def file_targets(out: str | None, names: Sequence[str]) -> list[Path]:
+    """Where each file goes, given the names that make each again.
+
+    `--out` names a file if it ends in .mid, numbered -1, -2 and so on when there are
+    several. Otherwise it names a folder, and each file goes in it under its name.
+    """
+    if out is None:
+        return [Path(f"{name}.mid") for name in names]
+    path = Path(out)
+    if names_folder(out):
+        return [path / f"{name}.mid" for name in names]
+    if len(names) == 1:
+        return [path]
+    return [path.with_stem(f"{path.stem}-{number}") for number in range(1, len(names) + 1)]
 
 
 def choose_seed(seed: int | None) -> int:

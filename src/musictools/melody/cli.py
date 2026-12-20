@@ -3,16 +3,19 @@
 import argparse
 import contextlib
 from dataclasses import replace
-from pathlib import Path
 
 from musictools.command import (
     HIGHEST_BPM,
+    HIGHEST_OCTAVE,
     LOWEST_BPM,
+    LOWEST_OCTAVE,
     STYLE_NAMES,
     CommandError,
     choose_seed,
-    names_folder,
+    file_targets,
+    key_name,
     number,
+    progression,
     report,
     style_named,
     whole_number,
@@ -23,14 +26,12 @@ from musictools.melody.phrase import PHRASE_BARS
 from musictools.melody.settings import MotifSettings
 from musictools.melody.styles import MELODY_STYLES, Melody, generate_melody
 from musictools.midi import Clip, midi_bytes
-from musictools.theory import SCALES, Chord, Key, Numeral, parse_progression, parse_tonic
+from musictools.theory import SCALES, Key, parse_tonic
 
 DEFAULT_BARS = 4
 MAX_COUNT = 100
 PLAIN_TEMPO = 90
 """The tempo of a melody in no style, a middling one for hip hop."""
-LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 8
-"""The octaves of the MIDI range, numbered as in Ableton Live, where middle C is C3."""
 
 
 def _key(text: str) -> Key | str:
@@ -39,15 +40,6 @@ def _key(text: str) -> Key | str:
         return parse_tonic(text)
     try:
         return Key.parse(text)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from None
-
-
-def _chords(text: str) -> tuple[Chord | Numeral, ...]:
-    """A progression, as numerals or chord names: which chords numerals name waits for
-    the key, which a tonic alone leaves to the seed."""
-    try:
-        return parse_progression(text)
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from None
 
@@ -87,23 +79,7 @@ def _settings(args: argparse.Namespace) -> MotifSettings | None:
 def _name(melody: Melody, style: Style | None, seed: int) -> str:
     """What to call a melody: its key, style and seed, which make it again."""
     style_name = [] if style is None else [style.value]
-    return "-".join([melody.key.tonic, *melody.key.scale.name.split(), *style_name, str(seed)])
-
-
-def _targets(out: str | None, names: list[str]) -> list[Path]:
-    """Where each melody goes.
-
-    `--out` names a file if it ends in .mid, numbered -1, -2 and so on when there are
-    several. Otherwise it names a folder, and each melody goes in it under its name.
-    """
-    if out is None:
-        return [Path(f"{name}.mid") for name in names]
-    path = Path(out)
-    if names_folder(out):
-        return [path / f"{name}.mid" for name in names]
-    if len(names) == 1:
-        return [path]
-    return [path.with_stem(f"{path.stem}-{number}") for number in range(1, len(names) + 1)]
+    return "-".join([key_name(melody.key), *style_name, str(seed)])
 
 
 def _melodies(args: argparse.Namespace, first: int) -> list[tuple[str, Melody, int]]:
@@ -162,7 +138,7 @@ def _generate(args: argparse.Namespace) -> int:
     tempo: float = _tempo(args.style) if args.bpm is None else args.bpm
     try:
         made = _melodies(args, first)
-        targets = _targets(args.out, [name for name, _, _ in made])
+        targets = file_targets(args.out, [name for name, _, _ in made])
         files = [
             (path, midi_bytes(_clip(melody, name, tempo)))
             for path, (name, melody, _) in zip(targets, made, strict=True)
@@ -211,7 +187,7 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--chords",
-        type=_chords,
+        type=progression,
         metavar="PROGRESSION",
         help=(
             'chords to follow, one a bar, as numerals in the key, such as "i VI III VII", '

@@ -87,7 +87,7 @@ def test_a_progression_is_read_from_text_or_taken_as_chords() -> None:
         ("i Q", F_SHARP_MINOR, ValueError, "'Q' is not a chord name"),
         (["F#m"], F_SHARP_MINOR, TypeError, "a progression holds Chord and Numeral values"),
         ("C", Key.parse("F# major pentatonic"), ValueError,
-         "C has none of the notes of F# major pentatonic for a melody to play"),
+         "C has none of the notes of F# major pentatonic to play over it"),
     ],
 )  # fmt: skip
 def test_bad_progressions_are_refused(
@@ -117,9 +117,7 @@ def test_a_progression_plays_from_the_start_again_until_the_bars_end(
 
 def test_more_chords_than_bars_are_refused() -> None:
     chords = progression_in_key("i VI III VII iv", F_SHARP_MINOR)
-    with pytest.raises(
-        ValueError, match="5 chords do not fit in 4 bars: the melody plays one a bar"
-    ):
+    with pytest.raises(ValueError, match="5 chords do not fit in 4 bars, at one chord a bar"):
         chords_by_bar(chords, 4)
 
 

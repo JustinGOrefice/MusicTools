@@ -14,6 +14,7 @@ from musictools.drums import (
     Style,
     format_pattern,
     get_preset,
+    pick_preset,
     presets_for,
     to_clip,
 )
@@ -174,6 +175,25 @@ def test_presets_for_a_style() -> None:
     assert presets_for(Style.DRILL) == tuple(by_style(Style.DRILL))
     assert presets_for("Boom Bap") == tuple(by_style(Style.BOOM_BAP))
     assert presets_for("lo-fi") == tuple(by_style(Style.LOFI))
+
+
+@pytest.mark.parametrize("style", list(Style))
+def test_a_seed_picks_each_of_a_styles_presets_in_turn(style: Style) -> None:
+    choices = presets_for(style)
+    picked = [pick_preset(style, seed) for seed in range(2 * len(choices))]
+
+    assert picked == [*choices, *choices]
+    assert pick_preset(style, 10_000 * len(choices) + 1) == choices[1]
+
+
+@pytest.mark.parametrize(
+    ("style", "seed", "message"),
+    [("trap", 1, "style must be a Style"), (Style.TRAP, "1", "seed must be an int"),
+     (Style.TRAP, True, "seed must be an int")],
+)  # fmt: skip
+def test_pick_preset_refuses_bad_arguments(style: object, seed: object, message: str) -> None:
+    with pytest.raises(TypeError, match=message):
+        pick_preset(style, seed)  # type: ignore[arg-type]  # deliberately wrong types
 
 
 @pytest.mark.parametrize("name", ["boom bap", "BOOM-BAP", "boombap", "boom_bap"])
