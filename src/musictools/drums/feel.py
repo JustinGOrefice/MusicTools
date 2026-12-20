@@ -92,11 +92,19 @@ def dynamics(
     )
 
 
-def _nudged(hits: tuple[Hit, ...], rng: Random, spread: Fraction, end: Fraction) -> list[Hit]:
-    """Move each hit by up to `spread`, but less than a third of the way to a neighbour."""
+def _nudged(
+    hits: tuple[Hit, ...], rng: Random, spread: Fraction, end: Fraction, *, anchored: bool
+) -> list[Hit]:
+    """Move each hit by up to `spread`, but less than a third of the way to a neighbour.
+
+    With `anchored`, hits on the beat stay put, and still bound the hits beside them.
+    """
     moved = []
     last_tick = end - Fraction(1, TICKS_PER_BEAT)
     for index, hit in enumerate(hits):
+        if anchored and hit.position.denominator == 1:
+            moved.append(hit)
+            continue
         before = hits[index - 1].position if index else None
         after = hits[index + 1].position if index + 1 < len(hits) else None
         low = Fraction(0) if before is None else hit.position - (hit.position - before) / 3
@@ -112,15 +120,13 @@ def nudge(pattern: DrumPattern, rng: Random, spread: Fraction) -> DrumPattern:
     Kick, snare and clap hits on the beat stay where they are, to anchor the groove. No
     hit moves past a neighbour on its instrument, before the start or past the end.
     """
-    tracks: dict[Instrument, list[Hit]] = {}
-    for instrument, hits in pattern.tracks:
-        if instrument not in _ANCHORS:
-            tracks[instrument] = _nudged(hits, rng, spread, pattern.length)
-            continue
-        free = tuple(h for h in hits if h.position.denominator != 1)
-        moved = iter(_nudged(free, rng, spread, pattern.length))
-        tracks[instrument] = [h if h.position.denominator == 1 else next(moved) for h in hits]
-    return _rebuild(pattern, tracks)
+    return _rebuild(
+        pattern,
+        {
+            instrument: _nudged(hits, rng, spread, pattern.length, anchored=instrument in _ANCHORS)
+            for instrument, hits in pattern.tracks
+        },
+    )
 
 
 def _roll(hit: Hit, gap: Fraction, rng: Random) -> list[Hit]:
@@ -145,17 +151,18 @@ def _roll(hit: Hit, gap: Fraction, rng: Random) -> list[Hit]:
 def rolls(pattern: DrumPattern, rng: Random, density: float) -> DrumPattern:
     """Turn about `density` (0 to 1) of the closed-hat hits into 32nd or triplet rolls.
 
-    A roll fills the time to the next hat hit, up to half a beat, and rises in velocity
-    towards the hit that follows it.
+    A roll fills the time to the next hat hit, closed or open, up to half a beat, and gets
+    louder as it goes. Ending at an open hat keeps the roll from cutting the open hat off.
     """
     if not 0 <= density <= 1:
         raise ValueError(f"density must be from 0 to 1, not {density}")
     hats = pattern.hits(Instrument.CLOSED_HAT)
     if not hats:
         return pattern
+    stops = sorted({h.position for h in (*hats, *pattern.hits(Instrument.OPEN_HAT))})
     rolled: list[Hit] = []
-    for index, hit in enumerate(hats):
-        following = hats[index + 1].position if index + 1 < len(hats) else pattern.length
+    for hit in hats:
+        following = next((p for p in stops if p > hit.position), pattern.length)
         gap = min(following - hit.position, _LONGEST_ROLL)
         rolled += _roll(hit, gap, rng) if rng.random() < density else [hit]
     tracks = {instrument: list(hits) for instrument, hits in pattern.tracks}

@@ -118,6 +118,17 @@ def test_nudge_stays_within_the_spread_and_keeps_order() -> None:
     assert all(0 <= h.position < pattern.length for h in every_hit(nudged))
 
 
+@pytest.mark.parametrize("seed", range(40))
+def test_nudged_hits_never_reach_an_anchor_on_the_beat(seed: int) -> None:
+    pattern = DrumPattern(1, {SNARE: [Hit(F(3, 4)), Hit(1), Hit(F(5, 4))]})
+    nudged = nudge(pattern, Random(seed), F(1, 2))
+    before, anchor, after = nudged.hits(SNARE)
+
+    assert anchor == Hit(1)
+    assert 0 <= before.position <= F(3, 4) + F(1, 12)
+    assert F(5, 4) - F(1, 12) <= after.position <= F(5, 4) + F(1, 2)
+
+
 def test_nudge_without_spread_changes_nothing() -> None:
     assert nudge(GHOST_SNARE, Random(0), F(0)) == GHOST_SNARE
 
@@ -147,6 +158,29 @@ def test_rolls_fill_the_gap_to_the_next_hat_with_rising_velocity() -> None:
         assert roll[-1].position < start + F(1, 2)
         assert roll[0] in TRAP.hits(HAT)
         assert [h.velocity for h in roll[1:]] == sorted(h.velocity for h in roll[1:])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_rolls_stop_short_of_an_open_hat(seed: int) -> None:
+    pattern = DrumPattern(1, {HAT: [Hit(0), Hit(F(1, 2))], OPEN_HAT: [Hit(F(1, 4))]})
+    rolled = rolls(pattern, Random(seed), 1.0)
+
+    assert [h.position for h in rolled.hits(HAT) if h.position < F(1, 2)] in (
+        [0, F(1, 8)],
+        [0, F(1, 12), F(1, 6)],
+    )
+    assert rolled.hits(OPEN_HAT) == pattern.hits(OPEN_HAT)
+
+
+def test_no_closed_hat_cuts_off_an_open_hat_in_a_trap_fill() -> None:
+    # The fill opens the last hat of bar 4, leaving room a roll used to run into.
+    trap = get_preset("trap-sixteenth-hats").pattern
+    played = apply_feel(trap, STYLE_FEELS[Style.TRAP], 27, 4)
+    closed = [h.position for h in played.hits(HAT)]
+
+    assert played.hits(OPEN_HAT)
+    for open_hat in played.hits(OPEN_HAT):
+        assert not [p for p in closed if open_hat.position < p < open_hat.position + F(1, 4)]
 
 
 def test_rolls_leave_other_drums_alone() -> None:
