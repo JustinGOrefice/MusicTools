@@ -1,0 +1,107 @@
+"""What the commands share: option types, seeds chosen for you, and writing files safely."""
+
+import argparse
+import math
+import os
+import secrets
+import sys
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
+
+from musictools.drums.presets import Style
+
+LOWEST_BPM, HIGHEST_BPM = 20, 999
+"""Ableton Live's tempo range."""
+SEEDS = 10_000
+"""Seeds chosen for you run from 0 to 9999, short enough to type back in."""
+SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
+"""What a folder given on the command line can end with, as in `beats/`."""
+STYLE_NAMES = ", ".join(style.value for style in Style)
+
+
+class CommandError(Exception):
+    """A problem to report on the command line, as a sentence, rather than a traceback."""
+
+
+def report(failure: CommandError) -> int:
+    """Print the problem as the command's error, and return the exit status for it."""
+    print(f"musictools: error: {failure}", file=sys.stderr)
+    return 1
+
+
+def bars_text(count: int) -> str:
+    return f"{count} bar" if count == 1 else f"{count} bars"
+
+
+def whole_number(low: int, high: int | None = None) -> Callable[[str], int]:
+    """An option type for a whole number from `low` to `high`, or with no `high`, any above."""
+
+    def parse(text: str) -> int:
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+        if value < low or (high is not None and value > high):
+            limit = f"from {low} to {high}" if high is not None else f"{low} or more"
+            raise argparse.ArgumentTypeError(f"must be {limit}, not {value}")
+        return value
+
+    return parse
+
+
+def number(low: float, high: float) -> Callable[[str], float]:
+    """An option type for a number from `low` to `high`."""
+
+    def parse(text: str) -> float:
+        try:
+            value = float(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
+        if not (math.isfinite(value) and low <= value <= high):
+            raise argparse.ArgumentTypeError(f"must be from {low:g} to {high:g}, not {text}")
+        return value
+
+    return parse
+
+
+def style_named(text: str) -> Style:
+    """An option type for a style, as `Style.named` reads it."""
+    try:
+        return Style.named(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def choose_seed(seed: int | None) -> int:
+    """The seed given, or a new short one."""
+    return secrets.randbelow(SEEDS) if seed is None else seed
+
+
+def _make_folders(paths: Iterable[Path]) -> None:
+    for folder in dict.fromkeys(path.parent for path in paths):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise CommandError(f"cannot make folder {folder}: {error.strerror or error}") from None
+
+
+def write_files(
+    files: Sequence[tuple[Path, bytes]], *, force: bool, make_folders: bool = False
+) -> None:
+    """Write every file, or none if any is already there and `force` is off.
+
+    With `make_folders`, folders the files go in are made first if they are not there.
+    """
+    taken = [str(path) for path, _ in files if path.exists()]
+    if taken and not force:
+        exist = "already exists" if len(taken) == 1 else "already exist"
+        them = "it" if len(taken) == 1 else "them"
+        raise CommandError(f"{', '.join(taken)} {exist}; pass --force to replace {them}")
+    if make_folders:
+        _make_folders(path for path, _ in files)
+    for path, data in files:
+        try:
+            with path.open("wb" if force else "xb") as file:
+                file.write(data)
+        except OSError as error:
+            raise CommandError(f"cannot write {path}: {error.strerror or error}") from None

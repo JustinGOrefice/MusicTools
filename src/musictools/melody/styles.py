@@ -1,7 +1,8 @@
 """Melody styles: the scales, register, rhythm and forms of each style's melodies.
 
 Each style plays with the same feel as its drums, from `musictools.drums.STYLE_FEELS`, so
-a boom bap melody swings by the same amount as a boom bap beat.
+a boom bap melody swings by the same amount as a boom bap beat. A melody in no style has
+the default motif settings and is played straight.
 """
 
 import random
@@ -24,6 +25,7 @@ from musictools.theory import (
     MINOR_PENTATONIC,
     NATURAL_MINOR,
     PHRYGIAN,
+    SCALES,
     Key,
     Scale,
 )
@@ -98,6 +100,9 @@ MELODY_STYLES = {
 }
 """Each style's melody settings."""
 
+_PLAIN = MelodyStyle(scales=SCALES, motif=MotifSettings(), forms=tuple(Form))
+"""A melody in no style: the default motif settings and any form. Its key gives the scale."""
+
 
 @dataclass(frozen=True, slots=True)
 class Melody:
@@ -118,29 +123,55 @@ def _one_at_a_time(notes: Iterable[Note], length: Fraction) -> list[Note]:
     ]
 
 
-def generate_melody(style: Style, key: Key | str, seed: int, *, bars: int = 4) -> Melody:
+def _check_style(style: Style | None, key: Key | str, settings: MotifSettings | None) -> None:
+    if style is not None and not isinstance(style, Style):
+        raise TypeError(f"style must be a Style, such as Style.TRAP, or None, not {style!r}")
+    if style is None and isinstance(key, str):
+        raise ValueError(
+            f"a tonic alone needs a style to choose its scale; give a key such as '{key} minor'"
+        )
+    if settings is not None and not isinstance(settings, MotifSettings):
+        raise TypeError(f"settings must be MotifSettings or None, not {settings!r}")
+
+
+def generate_melody(
+    style: Style | None,
+    key: Key | str,
+    seed: int,
+    *,
+    bars: int = 4,
+    settings: MotifSettings | None = None,
+) -> Melody:
     """A melody in a style: a 4 or 8 bar phrase played with the style's feel.
 
     `key` is a Key, which sets the scale whatever the style's, or just a tonic such as
     "F#", to use one of the style's scales. The seed picks the scale and one of the
     style's forms, then makes the phrase, swings it and loosens its timing as the
-    style's drums do, so the same arguments always give the same melody.
+    style's drums do, so the same arguments always give the same melody. The seed draws
+    a scale even when `key` has one, so a melody whose seed picked F# minor comes out
+    the same when asked for in F# minor.
+
+    `settings` replaces the style's motif settings, keeping its scales, forms and feel.
+    With no style, the melody has the default motif settings and any form, and is
+    played straight; `key` then needs its scale.
     """
-    if not isinstance(style, Style):
-        raise TypeError(f"style must be a Style, such as Style.TRAP, not {style!r}")
+    _check_style(style, key, settings)
     check_int(seed, "seed")
     if check_int(bars, "bars") not in PHRASE_BARS:
         raise ValueError(f"a melody must be 4 or 8 bars, not {bars}")
-    preset = MELODY_STYLES[style]
+    preset = _PLAIN if style is None else MELODY_STYLES[style]
     rng = random.Random(seed)
+    scale = rng.choice(preset.scales)
     if isinstance(key, str):
-        key = Key(key, rng.choice(preset.scales))
+        key = Key(key, scale)
     check_key(key)
     form = rng.choice(preset.forms)
-    phrase = build_phrase(rng, key, form, bars, preset.motif)
-    feel = STYLE_FEELS[style]
-    notes = swing_notes(phrase.notes, feel.swing, feel.swing_unit)
-    notes = humanize_notes(notes, rng, timing_spread=feel.timing_spread, length=phrase.length)
+    phrase = build_phrase(rng, key, form, bars, preset.motif if settings is None else settings)
+    notes = list(phrase.notes)
+    if style is not None:
+        feel = STYLE_FEELS[style]
+        notes = swing_notes(notes, feel.swing, feel.swing_unit)
+        notes = humanize_notes(notes, rng, timing_spread=feel.timing_spread, length=phrase.length)
     clip = Clip(
         _one_at_a_time(notes, phrase.length),
         phrase.length,

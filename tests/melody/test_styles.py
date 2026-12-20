@@ -1,3 +1,4 @@
+from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
 
@@ -174,10 +175,50 @@ def test_lofi_moves_in_8ths_give_or_take_its_loose_timing() -> None:
         assert all(b - a >= F(1, 2) - loose for a, b in pairwise(starts))
 
 
+def test_a_tonic_and_the_key_its_seed_picks_make_the_same_melody() -> None:
+    for style in Style:
+        for seed in range(20):
+            picked = generate_melody(style, "Eb", seed)
+
+            assert generate_melody(style, picked.key, seed) == picked
+
+
+def test_a_melody_in_no_style_is_plain_and_straight() -> None:
+    melodies = [generate_melody(None, Key.parse("D phrygian"), seed) for seed in SEEDS]
+
+    assert {melody.form for melody in melodies} == set(Form)
+    for melody in melodies:
+        low, high = DEFAULT.pitch_range(melody.key)
+        assert all(note.pitch in melody.key for note in melody.clip.notes)
+        assert all(low - VARIATION_ROOM <= note.pitch <= high + VARIATION_ROOM
+                   for note in melody.clip.notes)  # fmt: skip
+        assert all((note.start * 4).denominator == 1 for note in melody.clip.notes)  # 16ths
+
+
+def test_settings_replace_the_styles_and_keep_its_feel() -> None:
+    settings = replace(MELODY_STYLES[Style.LOFI].motif, octave=5, density=0.9)
+    for seed in range(20):
+        melody = generate_melody(Style.LOFI, "C", seed, settings=settings)
+        notes = melody.clip.notes
+        low, high = settings.pitch_range(melody.key)
+
+        assert all(low - VARIATION_ROOM <= note.pitch <= high + VARIATION_ROOM for note in notes)
+        assert melody.key.scale in MELODY_STYLES[Style.LOFI].scales
+        assert any((note.start * 2).denominator != 1 for note in notes)  # loosened, as lo-fi is
+    plain = generate_melody(None, Key.parse("C major"), 3, settings=replace(DEFAULT, octave=5))
+    assert min(note.pitch for note in plain.clip.notes) >= DEFAULT.pitch_range(plain.key)[0]
+
+
+def test_a_tonic_alone_needs_a_style() -> None:
+    with pytest.raises(ValueError, match="a tonic alone needs a style to choose its scale; "
+                                         "give a key such as 'F# minor'"):  # fmt: skip
+        generate_melody(None, "F#", 1)
+
+
 @pytest.mark.parametrize(
     ("arguments", "error", "message"),
     [
-        (("trap", "F#", 1), TypeError, "style must be a Style"),
+        (("trap", "F#", 1), TypeError, "style must be a Style, such as Style.TRAP, or None"),
         ((Style.TRAP, 6, 1), TypeError, "key must be a Key"),
         ((Style.TRAP, "H", 1), ValueError, "unknown tonic 'H'"),
         ((Style.TRAP, "F#", "1"), TypeError, "seed must be an int"),
@@ -194,6 +235,11 @@ def test_bad_arguments_are_refused(
 def test_a_melody_is_4_or_8_bars(bars: int) -> None:
     with pytest.raises((ValueError, TypeError), match="bars"):
         generate_melody(Style.TRAP, "F#", 1, bars=bars)
+
+
+def test_settings_must_be_motif_settings() -> None:
+    with pytest.raises(TypeError, match="settings must be MotifSettings or None"):
+        generate_melody(Style.TRAP, "F#", 1, settings={"octave": 4})  # type: ignore[arg-type]  # deliberately wrong
 
 
 def test_forms_come_from_the_form_list() -> None:

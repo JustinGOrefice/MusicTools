@@ -137,6 +137,13 @@ def _tonic_named(text: str) -> str:
     return tonic
 
 
+def parse_tonic(text: str) -> str:
+    """Read a tonic on its own, such as "F#" or "bb", spelled as in `TONICS`."""
+    if not isinstance(text, str):
+        raise TypeError(f"a tonic must be a str such as 'F#', not {text!r}")
+    return _tonic_named(text)
+
+
 @dataclass(frozen=True, slots=True)
 class Key:
     """A tonic and a scale, such as F# minor. The tonic is spelled as in `TONICS`."""
