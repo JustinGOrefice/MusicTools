@@ -1,23 +1,24 @@
-"""Command-line entry point."""
+"""Command-line entry point: `musictools COMMAND ...`."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from musictools import __version__
+from musictools.drums import cli as drums
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="musictools", description="MusicTools")
+    parser = argparse.ArgumentParser(
+        prog="musictools",
+        description="Tools for making hip hop beats. Each writes MIDI files to drag into a DAW.",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("name", nargs="?", default="world", help="who to greet")
+    commands = parser.add_subparsers(metavar="COMMAND", required=True)
+    drums.add_parser(commands)
     return parser
-
-
-def greet(name: str) -> str:
-    return f"Hello, {name}!"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    print(greet(args.name))
-    return 0
+    run: Callable[[argparse.Namespace], int] = args.run
+    return run(args)
