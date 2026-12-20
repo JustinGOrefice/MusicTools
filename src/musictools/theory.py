@@ -110,14 +110,19 @@ SCALES = (
 """Every scale, in the order they are listed to the user."""
 
 _SCALE_NAMES = {scale.name: scale for scale in SCALES} | {
-    "m": NATURAL_MINOR,
+    "min": NATURAL_MINOR,
     "natural minor": NATURAL_MINOR,
     "aeolian": NATURAL_MINOR,
+    "maj": MAJOR,
     "ionian": MAJOR,
 }
+# Shorthand where case matters, as in chord symbols: Am is A minor, but CM is C major.
+_CASED_SCALE_NAMES = {"m": NATURAL_MINOR, "M": MAJOR}
 
 
 def _scale_named(text: str) -> Scale:
+    if text.strip() in _CASED_SCALE_NAMES:
+        return _CASED_SCALE_NAMES[text.strip()]
     name = " ".join(text.lower().replace("-", " ").replace("_", " ").split())
     if name not in _SCALE_NAMES:
         choices = ", ".join(scale.name for scale in SCALES)
