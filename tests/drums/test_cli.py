@@ -1,3 +1,4 @@
+import errno
 import os
 import re
 from dataclasses import replace
@@ -387,24 +388,57 @@ def test_generate_into_a_folder(here: Path, capsys: pytest.CaptureFixture[str], 
     assert capsys.readouterr().out.startswith(f"Wrote {Path('beats', 'lofi-sleepy-8.mid')}\n")
 
 
-@pytest.mark.parametrize("out", ["beats/", f"beats{os.sep}"])
-def test_generate_refuses_a_folder_that_is_not_there(
-    here: Path, capsys: pytest.CaptureFixture[str], out: str
+@pytest.mark.parametrize(
+    ("out", "file"),
+    [
+        ("beats/", Path("beats", "lofi-sleepy-8.mid")),
+        (f"beats{os.sep}", Path("beats", "lofi-sleepy-8.mid")),
+        ("beats", Path("beats", "lofi-sleepy-8.mid")),  # not a .mid file, so a folder
+        ("beats/bap", Path("beats", "bap", "lofi-sleepy-8.mid")),
+        ("beats/bap.mid", Path("beats", "bap.mid")),
+        ("beats/bap.MIDI", Path("beats", "bap.MIDI")),
+    ],
+)
+def test_generate_makes_a_folder_that_is_not_there(
+    here: Path, capsys: pytest.CaptureFixture[str], out: str, file: Path
 ) -> None:
-    assert drums("generate", "--style", "drill", "--out", out) == 1
-    assert capsys.readouterr().err == f"musictools: error: cannot write to {out}: no such folder\n"
-    assert not list(here.iterdir())
+    assert drums("generate", "--preset", "lofi-sleepy", "--seed", "8", "--out", out) == 0
+
+    assert (here / file).read_bytes() == played("lofi-sleepy", 8)
+    assert capsys.readouterr().out.startswith(f"Wrote {file}\n")
+    assert [path for path in here.rglob("*") if path.is_file()] == [here / file]
 
 
-@pytest.mark.parametrize("out", ["no-such-folder/beat.mid", "file.txt/beat.mid"])
-def test_generate_reports_a_path_it_cannot_write(
-    here: Path, capsys: pytest.CaptureFixture[str], out: str
+def test_split_goes_into_a_folder_made_for_it(here: Path) -> None:
+    drums("generate", "--preset", "lofi-rim", "--seed", "12", "--split", "--out", "parts/")
+
+    assert sorted(path.name for path in (here / "parts").iterdir()) == [
+        f"lofi-rim-12-{part}.mid" for part in ("hats", "kick", "rim")
+    ]
+
+
+def test_generate_reports_a_folder_it_cannot_make(
+    here: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (here / "file.txt").write_bytes(b"")
 
-    assert drums("generate", "--style", "drill", "--out", out) == 1
-    assert capsys.readouterr().err.startswith(f"musictools: error: cannot write {Path(out)}: ")
+    assert drums("generate", "--style", "drill", "--out", "file.txt/beat.mid") == 1
+    assert capsys.readouterr().err.startswith("musictools: error: cannot make folder file.txt: ")
     assert [path.name for path in here.iterdir()] == ["file.txt"]
+
+
+def test_generate_reports_a_file_it_cannot_write(
+    here: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(Path, "open", refuse)
+
+    assert drums("generate", "--style", "drill", "--out", "beat.mid") == 1
+    assert capsys.readouterr().err == (
+        "musictools: error: cannot write beat.mid: Permission denied\n"
+    )
 
 
 # Generating a file per drum

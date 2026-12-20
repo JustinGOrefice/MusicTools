@@ -8,10 +8,10 @@ from pathlib import Path
 from musictools.command import (
     HIGHEST_BPM,
     LOWEST_BPM,
-    SEPARATORS,
     STYLE_NAMES,
     CommandError,
     choose_seed,
+    names_folder,
     number,
     report,
     style_named,
@@ -31,7 +31,6 @@ PLAIN_TEMPO = 90
 """The tempo of a melody in no style, a middling one for hip hop."""
 LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 8
 """The octaves of the MIDI range, numbered as in Ableton Live, where middle C is C3."""
-MIDI_SUFFIXES = (".mid", ".midi")
 
 
 def _key(text: str) -> Key | str:
@@ -90,9 +89,8 @@ def _targets(out: str | None, names: list[str]) -> list[Path]:
     """
     if out is None:
         return [Path(f"{name}.mid") for name in names]
-    path = Path(out)  # Path drops a trailing separator, so check the text for one first
-    folder = out.endswith(SEPARATORS) or path.is_dir() or path.suffix.lower() not in MIDI_SUFFIXES
-    if folder:
+    path = Path(out)
+    if names_folder(out):
         return [path / f"{name}.mid" for name in names]
     if len(names) == 1:
         return [path]
@@ -158,7 +156,7 @@ def _generate(args: argparse.Namespace) -> int:
             (path, midi_bytes(_clip(melody, name, tempo)))
             for path, (name, melody, _) in zip(targets, made, strict=True)
         ]
-        write_files(files, force=args.force, make_folders=True)
+        write_files(files, force=args.force)
     except CommandError as failure:
         return report(failure)
     for path, (_, melody, seed) in zip(targets, made, strict=True):

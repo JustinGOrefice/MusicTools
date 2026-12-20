@@ -7,11 +7,11 @@ from pathlib import Path
 from musictools.command import (
     HIGHEST_BPM,
     LOWEST_BPM,
-    SEPARATORS,
     STYLE_NAMES,
     CommandError,
     bars_text,
     choose_seed,
+    names_folder,
     number,
     report,
     style_named,
@@ -68,19 +68,12 @@ def _show(args: argparse.Namespace) -> int:
 
 
 def _target(out: str | None, preset: Preset, seed: int) -> Path:
-    """Where the file goes: `--out` as given, or PRESET-SEED.mid here or in `--out`'s folder.
-
-    `--out` names a folder if one is there, or if it ends in a separator, like `beats/`.
-    """
-    named = f"{preset.name}-{seed}.mid"
+    """Where the file goes: `--out` if it names a .mid file, or else PRESET-SEED.mid in the
+    folder `--out` names, or here without `--out`."""
+    named = Path(f"{preset.name}-{seed}.mid")
     if out is None:
-        return Path(named)
-    path = Path(out)  # Path drops a trailing separator, so check the text for one first
-    if path.is_dir():
-        return path / named
-    if out.endswith(SEPARATORS):
-        raise CommandError(f"cannot write to {out}: no such folder")
-    return path
+        return named
+    return Path(out) / named if names_folder(out) else Path(out)
 
 
 def _split(pattern: DrumPattern) -> dict[str, list[Instrument]]:
@@ -231,7 +224,10 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--out",
-        help="file or folder to write to (default: PRESET-SEED.mid in this folder)",
+        help=(
+            "a .mid file, or a folder to put it in, made if it is not there "
+            "(default: PRESET-SEED.mid in this folder)"
+        ),
     )
     parser.add_argument(
         "--split",
