@@ -67,15 +67,25 @@ def _name(preset: Preset, seed: int, key: Key, take: int) -> str:
     return f"{preset.name}-{seed}-808-{key_name(key)}-take-{take}"
 
 
+def _exact(value: float) -> str:
+    """A number as short as it can be written and still read back as the same value: a
+    rolls setting rounded even in its 7th digit can change the drums' timing."""
+    short = f"{value:g}"
+    return short if float(short) == value else repr(value)
+
+
 def _drums_command(args: argparse.Namespace, preset: Preset, seed: int) -> str:
-    """The `drums generate` command that makes the drums the bass was made over."""
+    """The `drums generate` command that makes the drums the bass was made over, at the
+    same tempo."""
     words = ["musictools drums generate", f"--preset {preset.name}", f"--seed {seed}"]
     if args.bars != DEFAULT_BARS:
         words.append(f"--bars {args.bars}")
+    if args.bpm is not None:
+        words.append(f"--bpm {_exact(args.bpm)}")
     if args.swing is not None:
         words.append(f"--swing {args.swing}")
     if args.rolls is not None:
-        words.append(f"--rolls {args.rolls:g}")
+        words.append(f"--rolls {_exact(args.rolls)}")
     return " ".join(words)
 
 

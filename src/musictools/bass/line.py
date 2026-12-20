@@ -3,7 +3,8 @@
 The bass starts a note only where the kick hits, so it locks to the drums, and takes each
 kick's velocity. It sits on the key's tonic, or with chords on each bar's chord root,
 and now and then moves to the fifth, the octave or a scale step leading to the next
-root, most often at the end of a bar or a 4-bar phrase. It plays one note at a time,
+root, most often at the end of a bar, and more so at the end of a 4-bar phrase. With
+chords, no note rings on into a bar with another root. It plays one note at a time,
 since most 808 instruments glide or cut off when notes overlap.
 """
 
@@ -29,7 +30,8 @@ _WIDEST_STEP = 3  # no scale leaves a gap wider than a minor third
 LOWEST_OCTAVE, HIGHEST_OCTAVE = -1, 6
 """The octaves the roots can sit in, so that every note the bass can play is in MIDI."""
 PHRASE_BARS = 4
-"""Bars to a phrase, as the drums fill the last bar of every four."""
+"""Bars to a phrase, as the drums fill the last bar of every four. The line's last bar
+ends a phrase too, as the loop comes round to its start there."""
 SHORT = Fraction(1, 2)
 """The longest a note cut short lasts, in beats: an 8th."""
 END_OF_BAR = 2
@@ -56,10 +58,13 @@ class BassSettings:
     - `density`: the share of kicks, after the first in each bar, that start a note,
       more than 0 and at most 1. The first kick in each bar always does.
     - `hold`: the chance that a note is held until the next starts, rather than cut
-      short to at most an 8th.
+      short to at most an 8th. With chords, a held note stops at the next bar with
+      another root, leaving that bar silent until its first note.
     - `moves`: the chance that a note, other than the first in its bar, leaves the root.
       It is `END_OF_BAR` times likelier on the last note of a bar, and `END_OF_PHRASE`
-      times on the last of a 4-bar phrase.
+      times on the last note of a phrase (see `PHRASE_BARS`). A bar's first note never
+      moves, so a phrase's last bar with a single note, as a drum fill can leave it,
+      stays on the root.
     - `octaves`, `fifths` and `steps`: how a move is shared out between the root an
       octave up, the fifth above it, and a scale step leading into the next note's root.
       Each is a weight of 0 or more; they cannot all be 0.
@@ -186,6 +191,18 @@ def _move_chance(settings: BassSettings, bar: int, bars: int, *, last_in_bar: bo
     return min(1, settings.moves * (END_OF_PHRASE if phrase_ends else END_OF_BAR))
 
 
+def _room(start: Fraction, next_start: Fraction, bar: int, roots: Sequence[int]) -> Fraction:
+    """How long a note from `start`, in `bar`, can last: until the next note starts, but
+    not into a later bar with another root, where it would clash with that bar's chord."""
+    for later in range(bar + 1, len(roots)):
+        bar_line = Fraction(later * BEATS_PER_BAR)
+        if bar_line >= next_start:
+            break
+        if roots[later] != roots[bar]:
+            return bar_line - start
+    return next_start - start
+
+
 def bass_notes(
     rng: random.Random,
     key: Key,
@@ -212,8 +229,8 @@ def bass_notes(
         chance = _move_chance(settings, bar, drums.bars, last_in_bar=last_in_bar)
         if not first_in_bar and rng.random() < chance:
             pitch = _moved(key, pitch, roots[next_bar], settings, rng)
-        gap = next_start - kick.position
-        length = gap if rng.random() < settings.hold else min(gap / 2, SHORT)
+        room = _room(kick.position, next_start, bar, roots)
+        length = room if rng.random() < settings.hold else min(room / 2, SHORT)
         notes.append(Note(pitch, kick.position, length, kick.velocity))
     return notes
 

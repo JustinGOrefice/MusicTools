@@ -65,6 +65,11 @@ def starts(path: Path, note: int | None = None) -> set[int]:
     return found
 
 
+def tempo_of(path: Path) -> int:
+    (tempo,) = [message.tempo for message in track(path) if message.type == "set_tempo"]
+    return int(tempo)
+
+
 def written(here: Path) -> list[str]:
     return sorted(str(path.relative_to(here)) for path in here.rglob("*") if path.is_file())
 
@@ -100,6 +105,9 @@ def test_generate_over_a_preset(here: Path, capsys: pytest.CaptureFixture[str]) 
         ["--style", "boom-bap", "--seed", "12", "--bars", "8"],
         ["--style", "lofi", "--seed", "3", "--swing", "66", "--rolls", "0.5"],
         ["--preset", "drill-ghost-snare", "--seed", "40", "--bars", "3", "--rolls", "1"],
+        # rolls rounded in the 7th digit would loosen the kicks differently
+        ["--preset", "lofi-rim", "--seed", "0", "--rolls", "0.6118971"],
+        ["--preset", "boom-bap-ghost-snare", "--seed", "5", "--rolls", "0.1234567891234"],
     ],
 )
 def test_every_note_starts_on_a_kick_of_the_drums_it_names(
@@ -209,11 +217,24 @@ def test_the_drums_options_are_passed_on_to_the_drums_command(
     assert (here / f"{name}.mid").read_bytes() == made(
         "lofi-dusty", 9, Key.parse("C minor"), name, bars=8, swing=60, rolls=0.25, tempo=75
     )
-    assert capsys.readouterr().out.splitlines()[1:] == [
-        "808 line over lofi-dusty, seed 9: 8 bars at 75 BPM",
-        "Drums to match: musictools drums generate --preset lofi-dusty --seed 9 --bars 8 "
-        "--swing 60 --rolls 0.25",
-    ]
+    _, summary, drums_line = capsys.readouterr().out.splitlines()
+    assert summary == "808 line over lofi-dusty, seed 9: 8 bars at 75 BPM"
+    assert drums_line.removeprefix("Drums to match: ").split() == [
+        "musictools", "drums", "generate", "--preset", "lofi-dusty", "--seed", "9",
+        "--bars", "8", "--bpm", "75", "--swing", "60", "--rolls", "0.25",
+    ]  # fmt: skip
+
+
+def test_the_drums_command_makes_drums_at_the_basss_tempo(
+    here: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["generate", "--key", "F# minor", "--preset", "trap-open-hat", "--seed", "3"]
+    bass(*argv, "--bpm", "92.5", "--out", "bass.mid")
+    drums_command = capsys.readouterr().out.splitlines()[-1].removeprefix("Drums to match: ")
+    main([*drums_command.split()[1:], "--out", "drums.mid"])
+
+    assert "--bpm 92.5" in drums_command
+    assert tempo_of(here / "drums.mid") == tempo_of(here / "bass.mid") == round(60_000_000 / 92.5)
 
 
 def test_generate_does_not_replace_a_file_without_force(
@@ -284,8 +305,8 @@ def test_generate_takes_a_style_or_a_preset_not_both(
     ("key", "chords", "message"),
     [
         ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars, at one chord a bar"),
-        ("F# minor pentatonic", "i Bb", "Bb has none of the notes of F# minor pentatonic to "
-                                        "play over it"),
+        ("F# minor pentatonic", "i Bb",
+         "Bb has none of the notes of F# minor pentatonic to play over it"),
     ],
 )  # fmt: skip
 def test_chords_that_do_not_fit_are_reported(

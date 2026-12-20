@@ -298,16 +298,20 @@ Drums to match: musictools drums generate --preset trap-sparse-kick --seed 7
 so the two lock together. It doesn't read the drums' MIDI file. Instead it makes the
 drums again from the options `drums generate` was given: the same `--style` or
 `--preset`, `--seed`, `--bars`, `--swing` and `--rolls` give the same kicks, swing and
-fills included. It prints the `drums generate` command that makes those drums, so you
-can also start from the bass.
+fills included. It prints the `drums generate` command that makes those drums, at the
+same tempo, so you can also start from the bass.
 
 - **Rhythm**: the first kick in each bar always starts a note, and `--density` sets the
   share of the other kicks that do. Each note takes its kick's velocity. A note is
-  either held until the next one starts or cut short, to at most an 8th.
+  either held until the next one starts or cut short, to at most an 8th. With
+  `--chords`, a held note stops at the next bar with another root, so a bar whose first
+  kick comes late is silent until it.
 - **Pitch**: mostly the root: the key's tonic, or with `--chords`, each bar's chord
-  root. Every bar starts on it. Now and then a note moves to the octave above, the
-  fifth, or a scale step leading into the next root, most often on the last note of a
-  bar, and most of all at the end of a 4-bar phrase.
+  root. Each bar's first note is on it. Now and then a later note moves to the octave
+  above, the fifth, or a scale step leading into the next root. That is most likely on
+  the last note of a bar, and more so at the end of a 4-bar phrase and of the line,
+  where the loop comes round. A bar's first note never moves, so the last bar of a
+  phrase stays on the root if a drum fill leaves it a single kick.
 - **One note at a time**: notes never overlap, since most 808 instruments glide or cut
   off when they do.
 
@@ -326,7 +330,7 @@ sorts beside `trap-sparse-kick-7.mid`. So does the track inside it, even with `-
 | `--rolls SHARE` | the style's | The rolls given to the drums, which change their timing |
 | `--chords PROGRESSION` | none | Chords whose roots to follow, one a bar: see [Following chords](#following-chords) |
 | `--bpm BPM` | the middle of the preset's range | The tempo stored in the file, 20 to 999 |
-| `--octave N` | 0 | The octave the roots sit in, C to B, -1 to 6, numbered as in Live. In octave 0 they are 33 to 62 Hz, where an 808 is usually tuned, whatever the key. |
+| `--octave N` | 0 | The octave the roots sit in, C to B, -1 to 6, numbered as in Live. Notes are written at their true pitch: in octave 0 the roots are 33 to 62 Hz, where an 808 is usually tuned, whatever the key. For an 808 sample in Simpler, see [Importing bass lines](#importing-bass-lines-into-ableton-live). |
 | `--density SHARE` | the style's | The share of kicks after the first in each bar that start a note, above 0 to 1 |
 | `--take N` | 1 | Which line over the drums |
 | `--count N` | 1 | How many lines, 1 to 100, one for each take up from `--take` |
@@ -347,15 +351,20 @@ overlapping notes or pitch bend, and depend on how the 808 instrument is set up.
 
 ### Importing bass lines into Ableton Live
 
-1. Make a MIDI track and load an 808 onto it: an 808 bass preset, or Simpler holding an
-   808 sample.
+1. Make a MIDI track and load an 808 onto it. The notes are written at their true pitch,
+   which suits an 808 synth preset, or Sampler with the sample's root key set to its
+   pitch. Simpler plays a sample at its own pitch on C3 (MIDI 60), so for an 808 sample
+   in Simpler, turn its Transpose up by 60 minus the MIDI note of the sample's pitch:
+   +36 for an 808 tuned to C0 (32.7 Hz). With a sample tuned to C, generating with
+   `--octave 3` instead plays it at its own pitch and up to an octave above, with
+   Simpler left as it is.
 2. Set the tempo to the BPM `generate` printed, the same as the drums'.
 3. Drag the `.mid` file onto a clip slot beside the drums, in the same scene, or onto
    the track at the same place in Arrangement View.
 
 If the 808 is set to glide, notes that follow each other closely may slide; turn glide
-or portamento off for clean hits. Transpose the clip in Live, or use `--octave`, if the
-808 sits too low or too high for your speakers.
+or portamento off for clean hits. If it still sits too low or too high, transpose the
+clip in Live or change `--octave`.
 
 ## Development
 

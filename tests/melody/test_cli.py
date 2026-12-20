@@ -456,8 +456,8 @@ def test_an_octave_too_high_for_the_key_is_reported(
     ("key", "chords", "message"),
     [
         ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars, at one chord a bar"),
-        ("F# minor pentatonic", "i Bb", "Bb has none of the notes of F# minor pentatonic to "
-                                        "play over it"),
+        ("F# minor pentatonic", "i Bb",
+         "Bb has none of the notes of F# minor pentatonic to play over it"),
     ],
 )  # fmt: skip
 def test_chords_that_do_not_fit_are_reported(

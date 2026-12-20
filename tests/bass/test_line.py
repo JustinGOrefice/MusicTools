@@ -8,7 +8,6 @@ import pytest
 
 from musictools.bass import (
     BASS_STYLES,
-    END_OF_BAR,
     SHORT,
     BassLine,
     BassSettings,
@@ -101,6 +100,25 @@ def test_the_same_seed_take_and_settings_give_the_same_line() -> None:
         first = generate_bass(drums, F_SHARP_MINOR, seed, take=2, chords="i VI III VII")
 
         assert first == generate_bass(drums, F_SHARP_MINOR, seed, take=2, chords="i VI III VII")
+
+
+def test_a_known_line_comes_out_the_same_in_every_run() -> None:
+    # pinned, so that seeding which changes from one run or machine to the next fails
+    drums = played(get_preset("trap-sparse-kick"), 7, 4)
+    plain = generate_bass(drums, F_SHARP_MINOR, 7, settings=BASS_STYLES[Style.TRAP])
+    over = generate_bass(drums, F_SHARP_MINOR, 7, settings=BASS_STYLES[Style.TRAP],
+                         chords="i VI III VII")  # fmt: skip
+
+    assert [(n.pitch, n.start, n.duration, n.velocity) for n in plain.clip.notes] == [
+        (30, 0, F(5, 2), 104), (30, F(5, 2), 2, 94), (30, F(9, 2), F(11, 4), 95),
+        (30, F(29, 4), F(3, 4), 102), (30, 8, F(5, 2), 95), (42, F(21, 2), 2, 99),
+        (30, F(25, 2), F(7, 2), 103),
+    ]  # fmt: skip
+    assert [(n.pitch, n.start, n.duration) for n in over.clip.notes] == [
+        (30, 0, F(5, 2)), (30, F(5, 2), F(3, 2)), (26, F(9, 2), F(11, 4)),
+        (26, F(29, 4), F(3, 4)), (33, 8, F(5, 2)), (45, F(21, 2), F(3, 2)),
+        (28, F(25, 2), F(7, 2)),
+    ]  # fmt: skip
 
 
 def test_each_take_is_a_different_line_over_the_same_drums() -> None:
@@ -210,26 +228,45 @@ def test_the_bass_is_mostly_the_root(style: Style) -> None:
     assert sum(on_root) / len(on_root) > 0.65  # 72% for drill to 83% for trap
 
 
-def moves_by_place() -> tuple[float, float]:
-    """How often a note leaves the root on the last note of a bar, and elsewhere after
-    the first."""
-    last: list[bool] = []
+def test_moves_come_most_often_at_the_end_of_a_bar() -> None:
+    last: list[bool] = []  # the last notes of bars that end no phrase
     middle: list[bool] = []
     for preset in PRESETS:
         for line in lines(preset, F_SHARP_MINOR, bars=8):
             notes = line.clip.notes
             for index, note in enumerate(notes[1:], 1):
-                if bar_of(notes[index - 1]) != bar_of(note):
-                    continue  # the first in its bar never moves
-                ends_bar = index + 1 == len(notes) or bar_of(notes[index + 1]) != bar_of(note)
+                bar = bar_of(note)
+                if bar_of(notes[index - 1]) != bar or bar in {3, 7}:
+                    continue  # the first in its bar never moves; phrase ends have their own test
+                ends_bar = index + 1 == len(notes) or bar_of(notes[index + 1]) != bar
                 (last if ends_bar else middle).append(note.pitch != 30)
-    return sum(last) / len(last), sum(middle) / len(middle)
+
+    assert sum(last) / len(last) > 1.5 * sum(middle) / len(middle)  # about 0.39 against 0.2
 
 
-def test_moves_come_most_often_at_the_end_of_a_bar() -> None:
-    last, middle = moves_by_place()
+def second_notes(
+    bars: int, settings: BassSettings, chords: str | None, seeds: range
+) -> list[list[int]]:
+    """The pitch of each bar's second note, for each seed, over kicks on beats 1 and 3."""
+    drums = DrumPattern(bars, {Instrument.KICK: [Hit(4 * bar + beat) for bar in range(bars)
+                                                 for beat in (0, 2)]})  # fmt: skip
+    return [
+        [note.pitch for note in generate_bass(drums, F_SHARP_MINOR, seed, settings=settings,
+                                              chords=chords).clip.notes[1::2]]
+        for seed in seeds
+    ]  # fmt: skip
 
-    assert last > middle * (END_OF_BAR - 0.5)
+
+@pytest.mark.parametrize(("bars", "phrase_ends"), [(8, {3, 7}), (6, {3, 5})])
+def test_moves_are_likelier_still_at_the_end_of_a_phrase_and_of_the_line(
+    bars: int, phrase_ends: set[int]
+) -> None:
+    settings = BassSettings(density=1, moves=0.2)  # a last note moves 0.4, or 0.6 ending a phrase
+    by_seed = second_notes(bars, settings, None, range(1000))
+    shares = [sum(pitches[bar] != 30 for pitches in by_seed) / 1000 for bar in range(bars)]
+
+    assert all(shares[bar] > 0.5 for bar in phrase_ends)
+    assert all(shares[bar] < 0.5 for bar in set(range(bars)) - phrase_ends)
 
 
 def moved(settings: BassSettings, chords: str | None = None, key: Key = F_SHARP_MINOR) -> set[int]:
@@ -255,11 +292,40 @@ def test_a_fifth_move_is_the_fifth_above_the_root() -> None:
 def test_a_step_leads_into_the_next_root() -> None:
     # on F#0 throughout, a step is to the scale note either side of it: E0 or G#0
     assert moved(BassSettings(octaves=0, fifths=0)) == {28, 32}
-    # over F#0 D0 A0 E0, a step goes either side of the bar's own root, or at the end of
-    # the bar, to the side of the next root the bass comes from: from D0 below A0, G#0
-    steps = moved(BassSettings(octaves=0, fifths=0), chords="i VI III VII")
-    assert steps <= {25, 26, 28, 30, 32, 35}  # C#0 D0 E0 F#0 G#0 B0
-    assert {25, 35} <= steps  # below D0, and above A0
+    # over F#0 D0 A0 E0, the last note of each bar steps to the next root from the side
+    # it comes from: from F#0 down to D0 by E0, from D0 up to A0 by G#0, from A0 down to
+    # E0 by F#0, and from E0 up round to F#0 by G#0, as E0 is where the bass already is
+    settings = BassSettings(density=1, moves=1, octaves=0, fifths=0)
+    for pitches in second_notes(4, settings, "i VI III VII", range(20)):
+        assert pitches == [28, 32, 30, 32]
+
+
+@pytest.mark.parametrize(("style", "favoured"), [(Style.TRAP, "octave"), (Style.DRILL, "step"),
+                                                (Style.LOFI, "fifth")])  # fmt: skip
+def test_each_style_moves_most_the_way_it_favours(style: Style, favoured: str) -> None:
+    kinds = [
+        "octave" if note.pitch == 42 else "fifth" if note.pitch == 37 else "step"
+        for preset in PRESETS
+        if preset.style is style
+        for line in lines(preset, F_SHARP_MINOR, bars=8)
+        for note in line.clip.notes
+        if note.pitch != 30
+    ]
+
+    assert kinds.count(favoured) / len(kinds) > 0.45  # 0.51 to 0.57; a third if all were even
+
+
+def test_boom_bap_moves_by_fifths_and_steps_more_than_octaves() -> None:
+    kinds = [
+        "octave" if note.pitch == 42 else "other"
+        for preset in PRESETS
+        if preset.style is Style.BOOM_BAP
+        for line in lines(preset, F_SHARP_MINOR, bars=8)
+        for note in line.clip.notes
+        if note.pitch != 30
+    ]
+
+    assert kinds.count("octave") / len(kinds) < 0.27  # 0.19; a third if all were even
 
 
 def test_a_fifth_the_key_lacks_is_not_played() -> None:
@@ -286,6 +352,27 @@ def test_with_chords_each_bar_starts_on_its_chords_root(
         line = generate_bass(played(preset, 2, 4), Key.parse(key), 2, chords=chords)
 
         assert bar_roots(line) == {bar: roots[bar] for bar in bar_roots(line)}
+
+
+def test_with_chords_no_note_rings_into_a_bar_with_another_root() -> None:
+    roots = [30, 26, 33, 28]  # i VI III VII in F# minor
+    for preset in PRESETS:  # trap-sparse-kick and lofi-sleepy start some bars late
+        for line in lines(preset, F_SHARP_MINOR, "i VI III VII"):
+            for note in line.clip.notes:
+                bar = bar_of(note)
+                rung_into = [later for later in range(bar + 1, 4) if 4 * later < note.end]
+
+                assert all(roots[later] == roots[bar] for later in rung_into)
+
+
+def test_with_chords_a_note_still_holds_into_a_bar_with_the_same_root() -> None:
+    settings = BassSettings(density=1, hold=1)
+    drums = DrumPattern(4, {Instrument.KICK: [Hit(0), Hit(6), Hit(9), Hit(14)]})
+    line = generate_bass(drums, F_SHARP_MINOR, 1, settings=settings, chords="i i iv iv")
+
+    # the note on beat 3 of bar 2 stops at bar 3, where iv takes over from i
+    spans = [(int(note.start), int(note.end)) for note in line.clip.notes]
+    assert spans == [(0, 6), (6, 8), (9, 14), (14, 16)]
 
 
 def test_a_line_names_the_chords_it_follows() -> None:
