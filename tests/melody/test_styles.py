@@ -24,6 +24,7 @@ from musictools.theory import (
     NATURAL_MINOR,
     PHRYGIAN,
     Key,
+    parse_progression,
 )
 
 F = Fraction
@@ -244,3 +245,67 @@ def test_settings_must_be_motif_settings() -> None:
 
 def test_forms_come_from_the_form_list() -> None:
     assert all(set(style.forms) <= set(Form) for style in MELODY_STYLES.values())
+
+
+# Over chords
+
+
+def test_without_chords_a_melody_follows_none() -> None:
+    assert generate_melody(Style.TRAP, "F#", 1).chords == ()
+
+
+@pytest.mark.parametrize("style", list(Style))
+def test_numerals_are_read_in_the_scale_the_seed_picks(style: Style) -> None:
+    numerals = parse_progression("i VI III VII")
+    progressions = set()
+    for seed in range(30):
+        melody = generate_melody(style, "F#", seed, chords="i VI III VII")
+
+        assert melody.chords == tuple(numeral.in_key(melody.key) for numeral in numerals)
+        progressions.add(" ".join(map(str, melody.chords)))
+    # in F# major, VI is D#; every other scale a style picks counts from natural minor
+    major = MAJOR in MELODY_STYLES[style].scales
+    assert progressions == ({"F#m D A E", "F#m D# A# E#"} if major else {"F#m D A E"})
+
+
+def test_chords_leave_the_key_and_form_the_seed_picks() -> None:
+    for style in Style:
+        for seed in range(20):
+            plain = generate_melody(style, "Eb", seed)
+            over = generate_melody(style, "Eb", seed, chords="i iv")
+
+            assert (over.key, over.form) == (plain.key, plain.form)
+            assert over.clip.length == plain.clip.length
+
+
+@pytest.mark.parametrize("style", list(Style))
+def test_a_melody_over_chords_ends_on_its_last_chords_root_or_fifth(style: Style) -> None:
+    for seed in range(30):
+        melody = generate_melody(style, Key.parse("F# minor"), seed, bars=8, chords="i VI iv")
+        last = melody.clip.notes[-1]
+
+        assert str(melody.chords[1]) == "D"  # bar 8 has the progression's second chord
+        assert last.pitch % 12 in {2, 9}
+        assert last.start > melody.clip.length - 4 - F(1, 24)
+
+
+def test_names_and_numerals_mix_in_a_progression() -> None:
+    melody = generate_melody(Style.DRILL, Key.parse("C minor"), 3, chords="i Ab bVII7 G")
+
+    assert " ".join(map(str, melody.chords)) == "Cm Ab Bb7 G"
+
+
+@pytest.mark.parametrize(
+    ("key", "chords", "bars", "message"),
+    [
+        ("F# minor", "i VI III VII iv", 4, "5 chords do not fit in 4 bars"),
+        ("F# minor", "i VI III VII i VI III VII iv", 8, "9 chords do not fit in 8 bars"),
+        ("F# minor pentatonic", "Bb", 4, "Bb has none of the notes of F# minor pentatonic"),
+        ("F# minor", "", 4, "a progression needs at least one chord"),
+    ],
+)
+def test_chords_that_do_not_fit_the_melody_are_refused(
+    key: str, chords: str, bars: int, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        generate_melody(Style.TRAP, Key.parse(key), 1, bars=bars, chords=chords)

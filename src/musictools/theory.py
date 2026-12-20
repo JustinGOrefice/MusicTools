@@ -241,3 +241,213 @@ class Key:
             max(LOWEST_PITCH, pitch - _OCTAVE // 2), min(HIGHEST_PITCH, pitch + _OCTAVE // 2) + 1
         )
         return min((p for p in window if p in self), key=lambda p: (abs(p - pitch), p))
+
+
+@dataclass(frozen=True, slots=True)
+class ChordQuality:
+    """A kind of chord: its name, how it is written after the root, and its notes as
+    semitones above the root. Every kind has its fifth, of whatever size, third."""
+
+    name: str
+    symbol: str
+    intervals: tuple[int, ...]
+
+
+MAJOR_CHORD = ChordQuality("major", "", (0, 4, 7))
+MINOR_CHORD = ChordQuality("minor", "m", (0, 3, 7))
+DIMINISHED_CHORD = ChordQuality("diminished", "dim", (0, 3, 6))
+AUGMENTED_CHORD = ChordQuality("augmented", "aug", (0, 4, 8))
+DOMINANT_SEVENTH = ChordQuality("dominant seventh", "7", (0, 4, 7, 10))
+MAJOR_SEVENTH = ChordQuality("major seventh", "maj7", (0, 4, 7, 11))
+MINOR_SEVENTH = ChordQuality("minor seventh", "m7", (0, 3, 7, 10))
+HALF_DIMINISHED_SEVENTH = ChordQuality("half-diminished seventh", "m7b5", (0, 3, 6, 10))
+DIMINISHED_SEVENTH = ChordQuality("diminished seventh", "dim7", (0, 3, 6, 9))
+SUSPENDED_SECOND = ChordQuality("suspended second", "sus2", (0, 2, 7))
+SUSPENDED_FOURTH = ChordQuality("suspended fourth", "sus4", (0, 5, 7))
+
+CHORD_QUALITIES = (
+    MAJOR_CHORD,
+    MINOR_CHORD,
+    DIMINISHED_CHORD,
+    AUGMENTED_CHORD,
+    DOMINANT_SEVENTH,
+    MAJOR_SEVENTH,
+    MINOR_SEVENTH,
+    HALF_DIMINISHED_SEVENTH,
+    DIMINISHED_SEVENTH,
+    SUSPENDED_SECOND,
+    SUSPENDED_FOURTH,
+)
+"""Every kind of chord, in the order they are listed to the user."""
+
+# What can follow a chord's root, as in F#m or Bbmaj7. Case matters: Cm is minor, CM major.
+_CHORD_SYMBOLS = {quality.symbol: quality for quality in CHORD_QUALITIES} | {
+    "M": MAJOR_CHORD,
+    "maj": MAJOR_CHORD,
+    "min": MINOR_CHORD,
+    "°": DIMINISHED_CHORD,
+    "o": DIMINISHED_CHORD,
+    "+": AUGMENTED_CHORD,
+    "M7": MAJOR_SEVENTH,
+    "Δ": MAJOR_SEVENTH,
+    "Δ7": MAJOR_SEVENTH,
+    "min7": MINOR_SEVENTH,
+    "ø": HALF_DIMINISHED_SEVENTH,
+    "ø7": HALF_DIMINISHED_SEVENTH,
+    "°7": DIMINISHED_SEVENTH,
+    "o7": DIMINISHED_SEVENTH,
+    "sus": SUSPENDED_FOURTH,
+}
+_CHORD_ROOT = re.compile(r"[A-G](#{1,2}|b{1,2})?")
+_CHORD_NAME = re.compile(r"([A-Ga-g][#b]?)(.*)")
+_CHORD_GAP = re.compile("[\\s,|\u2013-]+")  # spaces, commas, bars, dashes and en dashes
+_NUMERAL_TEXT = re.compile(r"([#b]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)")
+_NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
+_MAJOR_STEPS = (0, 2, 4, 5, 7, 9, 11)
+_MINOR_STEPS = (0, 2, 3, 5, 7, 8, 10)
+_MINOR_QUALITIES = frozenset(
+    {MINOR_CHORD, MINOR_SEVENTH, DIMINISHED_CHORD, HALF_DIMINISHED_SEVENTH, DIMINISHED_SEVENTH}
+)
+# How a numeral is written after its letters, for each kind of chord.
+_NUMERAL_SYMBOLS = {
+    MAJOR_CHORD: "",
+    MINOR_CHORD: "",
+    DIMINISHED_CHORD: "°",
+    AUGMENTED_CHORD: "+",
+    DOMINANT_SEVENTH: "7",
+    MAJOR_SEVENTH: "maj7",
+    MINOR_SEVENTH: "7",
+    HALF_DIMINISHED_SEVENTH: "ø7",
+    DIMINISHED_SEVENTH: "°7",
+    SUSPENDED_SECOND: "sus2",
+    SUSPENDED_FOURTH: "sus4",
+}
+_A_CHORD = "a chord name such as F#m, D or Bbmaj7, or a numeral such as i, VI or bVII7"
+
+
+def _check_quality(quality: ChordQuality) -> None:
+    if not isinstance(quality, ChordQuality):
+        raise TypeError(f"quality must be a ChordQuality such as MINOR_CHORD, not {quality!r}")
+
+
+@dataclass(frozen=True, slots=True)
+class Chord:
+    """A chord: its root, such as F# or E#, and its kind, such as minor."""
+
+    root: str
+    quality: ChordQuality
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.root, str) or not _CHORD_ROOT.fullmatch(self.root):
+            raise ValueError(f"a chord's root must be a note such as F# or Bb, not {self.root!r}")
+        _check_quality(self.quality)
+
+    @classmethod
+    def parse(cls, text: str) -> Chord:
+        """Read a chord name such as "F#m", "D", "C#7" or "Bbmaj7"."""
+        if not isinstance(text, str):
+            raise TypeError(f"a chord must be a str such as 'F#m', not {text!r}")
+        match = _CHORD_NAME.fullmatch(text.strip())
+        if match is None or match[2] not in _CHORD_SYMBOLS:
+            raise ValueError(f"{text.strip()!r} is not {_A_CHORD}")
+        return cls(_tonic_named(match[1]), _CHORD_SYMBOLS[match[2]])
+
+    def __str__(self) -> str:
+        return f"{self.root}{self.quality.symbol}"
+
+    @property
+    def pitch_classes(self) -> tuple[int, ...]:
+        """The chord's notes as pitch classes, root first."""
+        root = _NATURALS[self.root[0]] + _accidentals(self.root[1:])
+        return tuple((root + interval) % _OCTAVE for interval in self.quality.intervals)
+
+    def in_key(self, key: Key) -> Chord:
+        """The chord, whatever the key: a chord name does not depend on one."""
+        return self
+
+
+@dataclass(frozen=True, slots=True)
+class Numeral:
+    """A chord written as a Roman numeral, such as VI, bVII or V7: a chord on a degree of
+    a key, which `in_key` turns into the chord itself.
+
+    `degree` counts from 0 (I), and `shift` raises (1) or lowers (-1) the root a semitone.
+    """
+
+    degree: int
+    shift: int
+    quality: ChordQuality
+
+    def __post_init__(self) -> None:
+        if _check_int(self.degree, "degree") not in range(len(_NUMERALS)):
+            raise ValueError(f"degree must be from 0 (I) to 6 (VII), not {self.degree}")
+        if _check_int(self.shift, "shift") not in {-1, 0, 1}:
+            raise ValueError(f"shift must be -1 (flat), 0 or 1 (sharp), not {self.shift}")
+        _check_quality(self.quality)
+
+    @classmethod
+    def parse(cls, text: str) -> Numeral:
+        """Read a numeral such as "VI", "bVII", "V7" or "vii°". Upper case is a major
+        chord and lower case minor, unless a symbol after it says otherwise."""
+        if not isinstance(text, str):
+            raise TypeError(f"a numeral must be a str such as 'VI', not {text!r}")
+        match = _NUMERAL_TEXT.fullmatch(text.strip())
+        if match is None:
+            raise ValueError(f"{text.strip()!r} is not {_A_CHORD}")
+        accidental, numeral, symbol = match.groups()
+        upper = numeral.isupper()
+        if symbol in {"", "7"}:
+            seventh = symbol == "7"
+            if upper:
+                quality = DOMINANT_SEVENTH if seventh else MAJOR_CHORD
+            else:
+                quality = MINOR_SEVENTH if seventh else MINOR_CHORD
+        elif symbol in _CHORD_SYMBOLS:
+            quality = _CHORD_SYMBOLS[symbol]
+        else:
+            raise ValueError(f"{text.strip()!r} is not {_A_CHORD}")
+        shift = {"": 0, "#": 1, "b": -1}[accidental]
+        return cls(_NUMERALS.index(numeral.upper()), shift, quality)
+
+    def __str__(self) -> str:
+        numeral = _NUMERALS[self.degree]
+        if self.quality in _MINOR_QUALITIES:
+            numeral = numeral.lower()
+        accidental = {0: "", 1: "#", -1: "b"}[self.shift]
+        return f"{accidental}{numeral}{_NUMERAL_SYMBOLS[self.quality]}"
+
+    def in_key(self, key: Key) -> Chord:
+        """The chord this numeral names in `key`. Its degree counts up the major scale in a
+        major key and the natural minor scale in a minor one, whatever the key's scale:
+        VI in F# minor, harmonic minor or phrygian is D.
+
+        A flat on the third, sixth or seventh of a minor key names the note the key
+        already has, so "i bVI bIII bVII" and "i VI III VII" are the same chords.
+        """
+        minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004
+        steps = _MINOR_STEPS if minor else _MAJOR_STEPS
+        already_flat = minor and _MINOR_STEPS[self.degree] < _MAJOR_STEPS[self.degree]
+        shift = 0 if already_flat and self.shift < 0 else self.shift
+        root = (key.pitch_classes[0] + steps[self.degree] + shift) % _OCTAVE
+        letter = _LETTERS[(_LETTERS.index(key.tonic[0]) + self.degree) % len(_LETTERS)]
+        return Chord(_spell(letter, root), self.quality)
+
+
+def parse_chord(text: str) -> Chord | Numeral:
+    """Read one chord: a Roman numeral such as VI or bVII7, or a name such as F#m or Bbmaj7."""
+    if not isinstance(text, str):
+        raise TypeError(f"a chord must be a str such as 'F#m' or 'VI', not {text!r}")
+    if _NUMERAL_TEXT.fullmatch(text.strip()):
+        return Numeral.parse(text)
+    return Chord.parse(text)
+
+
+def parse_progression(text: str) -> tuple[Chord | Numeral, ...]:
+    """Read chords one after another, apart by spaces, commas, bars or dashes: "i VI III
+    VII", "F#m, D, A, E" or "i - iv - V". Numerals and names can be mixed."""
+    if not isinstance(text, str):
+        raise TypeError(f"a progression must be a str such as 'i VI III VII', not {text!r}")
+    chords = [chord for chord in _CHORD_GAP.split(text) if chord]
+    if not chords:
+        raise ValueError("a progression needs at least one chord, such as 'i VI III VII'")
+    return tuple(parse_chord(chord) for chord in chords)

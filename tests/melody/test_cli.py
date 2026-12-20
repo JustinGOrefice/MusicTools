@@ -34,9 +34,10 @@ def made(  # noqa: PLR0913  (each mirrors a command-line option)
     bars: int = 4,
     tempo: float | None = None,
     settings: MotifSettings | None = None,
+    chords: str | None = None,
 ) -> bytes:
     """The file `generate` should write for these options."""
-    clip = generate_melody(style, key, seed, bars=bars, settings=settings).clip
+    clip = generate_melody(style, key, seed, bars=bars, settings=settings, chords=chords).clip
     if tempo is None:
         tempo = 90 if style is None else presets_for(style)[0].default_tempo
     return midi_bytes(Clip(clip.notes, clip.length, name=name, tempo=tempo, time_signature=(4, 4)))
@@ -166,6 +167,50 @@ def test_a_chosen_seed_is_short(here: Path, monkeypatch: pytest.MonkeyPatch) -> 
     melody("generate", "--key", "D minor")
 
     assert written(here) == ["D-minor-9999.mid"]
+
+
+def test_generate_over_chords(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["generate", "--key", "F# minor", "--style", "trap", "--seed", "7"]
+
+    assert melody(*argv, "--chords", "i VI III VII") == 0
+    file = here / "F#-minor-trap-7.mid"
+    key = Key.parse("F# minor")
+    over = generate_melody(Style.TRAP, key, 7, chords="i VI III VII")
+    assert file.read_bytes() == made(Style.TRAP, key, 7, "F#-minor-trap-7", chords="F#m D A E")
+    assert file.read_bytes() != made(Style.TRAP, key, 7, "F#-minor-trap-7")
+    assert capsys.readouterr().out.splitlines() == [
+        f"Wrote F#-minor-trap-7.mid: F# minor over F#m D A E, form {over.form}, seed 7",
+        "trap melody: 4 bars at 145 BPM",
+    ]
+
+
+def test_chords_over_a_tonic_are_read_in_the_scale_each_seed_picks(
+    here: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["generate", "--key", "F#", "--style", "lofi", "--chords", "i, VI, III, VII"]
+    melody(*argv, "--count", "12", "--seed", "0")
+    lines = capsys.readouterr().out.splitlines()[:-1]
+
+    assert {re.sub(r", form .*", "", line.split(": ", 1)[1]) for line in lines} == {
+        "F# dorian over F#m D A E",
+        "F# major over F#m D# A# E#",
+    }
+    for line in lines:
+        name = line.split()[1].removesuffix(":")
+        seed = int(line.rsplit(" ", 1)[1])
+        file = here / name
+
+        assert file.read_bytes() == made(Style.LOFI, "F#", seed, file.stem, chords="i VI III VII")
+
+
+def test_the_same_chords_make_the_same_melody_again(here: Path) -> None:
+    melody("generate", "--key", "C minor", "--chords", "i iv", "--seed", "4", "--out", "a.mid")
+    melody("generate", "--key", "C minor", "--chords", "Cm Fm", "--seed", "4", "--out", "b.mid")
+
+    def unnamed(path: Path) -> list[mido.Message]:
+        return [message for message in track(path) if message.type != "track_name"]
+
+    assert unnamed(here / "a.mid") == unnamed(here / "b.mid")
 
 
 def test_generate_8_bars(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -366,6 +411,9 @@ def test_generate_reports_a_folder_it_cannot_make(
         ("--seed", "-1", "must be 0 or more, not -1"),
         ("--count", "0", "must be from 1 to 100, not 0"),
         ("--count", "101", "must be from 1 to 100, not 101"),
+        ("--chords", "i VI Q", "'Q' is not a chord name such as F#m, D or Bbmaj7, or a numeral"),
+        ("--chords", "", "a progression needs at least one chord, such as 'i VI III VII'"),
+        ("--chords", "VIII", "'VIII' is not a chord name"),
     ],
 )
 def test_generate_refuses_a_bad_value(
@@ -401,6 +449,23 @@ def test_an_octave_too_high_for_the_key_is_reported(
         "musictools: error: B in octave 8 is outside the MIDI range, C-2 to G8; "
         "choose another octave\n"
     )
+    assert not written(here)
+
+
+@pytest.mark.parametrize(
+    ("key", "chords", "message"),
+    [
+        ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars: the melody plays one "
+                                        "a bar"),
+        ("F# minor pentatonic", "i Bb", "Bb has none of the notes of F# minor pentatonic for a "
+                                        "melody to play"),
+    ],
+)  # fmt: skip
+def test_chords_that_do_not_fit_are_reported(
+    here: Path, capsys: pytest.CaptureFixture[str], key: str, chords: str, message: str
+) -> None:
+    assert melody("generate", "--key", key, "--chords", chords, "--count", "3") == 1
+    assert capsys.readouterr().err == f"musictools: error: {message}\n"
     assert not written(here)
 
 
