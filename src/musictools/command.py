@@ -16,6 +16,7 @@ SEEDS = 10_000
 """Seeds chosen for you run from 0 to 9999, short enough to type back in."""
 SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
 """What a folder given on the command line can end with, as in `beats/`."""
+MIDI_SUFFIXES = (".mid", ".midi")
 STYLE_NAMES = ", ".join(style.value for style in Style)
 
 
@@ -72,6 +73,13 @@ def style_named(text: str) -> Style:
         raise argparse.ArgumentTypeError(str(error)) from None
 
 
+def names_folder(out: str) -> bool:
+    """Whether `--out` names a folder rather than a file: it does unless it ends in .mid,
+    and always if it ends in a separator, like `beats/`, or is a folder already."""
+    path = Path(out)  # Path drops a trailing separator, so check the text for one first
+    return out.endswith(SEPARATORS) or path.is_dir() or path.suffix.lower() not in MIDI_SUFFIXES
+
+
 def choose_seed(seed: int | None) -> int:
     """The seed given, or a new short one."""
     return secrets.randbelow(SEEDS) if seed is None else seed
@@ -85,20 +93,15 @@ def _make_folders(paths: Iterable[Path]) -> None:
             raise CommandError(f"cannot make folder {folder}: {error.strerror or error}") from None
 
 
-def write_files(
-    files: Sequence[tuple[Path, bytes]], *, force: bool, make_folders: bool = False
-) -> None:
-    """Write every file, or none if any is already there and `force` is off.
-
-    With `make_folders`, folders the files go in are made first if they are not there.
-    """
+def write_files(files: Sequence[tuple[Path, bytes]], *, force: bool) -> None:
+    """Write every file, or none if any is already there and `force` is off. The folders
+    they go in are made first if they are not there."""
     taken = [str(path) for path, _ in files if path.exists()]
     if taken and not force:
         exist = "already exists" if len(taken) == 1 else "already exist"
         them = "it" if len(taken) == 1 else "them"
         raise CommandError(f"{', '.join(taken)} {exist}; pass --force to replace {them}")
-    if make_folders:
-        _make_folders(path for path, _ in files)
+    _make_folders(path for path, _ in files)
     for path, data in files:
         try:
             with path.open("wb" if force else "xb") as file:
