@@ -1,0 +1,321 @@
+from fractions import Fraction
+from itertools import pairwise
+from random import Random
+
+import pytest
+
+from musictools.drums import (
+    ACCENT,
+    GHOST,
+    NORMAL,
+    PRESETS,
+    STYLE_FEELS,
+    DrumPattern,
+    Feel,
+    Hit,
+    Instrument,
+    Preset,
+    Style,
+    apply_feel,
+    dynamics,
+    extend,
+    fill,
+    get_preset,
+    nudge,
+    parse_pattern,
+    repeat,
+    rolls,
+    swing,
+)
+from musictools.drums.feel import _drop_kick, _open_hat, _snare_run
+
+F = Fraction
+KICK, SNARE, CLAP, RIM = Instrument.KICK, Instrument.SNARE, Instrument.CLAP, Instrument.RIM
+HAT, OPEN_HAT = Instrument.CLOSED_HAT, Instrument.OPEN_HAT
+
+GHOST_SNARE = get_preset("boom-bap-ghost-snare").pattern  # 16th hats, ghost snares
+TRAP = get_preset("trap-sparse-kick").pattern  # 8th hats
+
+
+def every_hit(pattern: DrumPattern) -> list[Hit]:
+    return [hit for _, hits in pattern.tracks for hit in hits]
+
+
+def in_bar(pattern: DrumPattern, bar: int) -> dict[Instrument, list[Hit]]:
+    """The hits in one bar, by instrument, leaving out instruments silent in that bar."""
+    start, end = bar * 4, bar * 4 + 4
+    by_drum = {i: [h for h in hits if start <= h.position < end] for i, hits in pattern.tracks}
+    return {i: hits for i, hits in by_drum.items() if hits}
+
+
+# Swing
+
+
+def test_swing_at_50_leaves_the_pattern_unchanged() -> None:
+    for preset in PRESETS:
+        assert swing(preset.pattern, 50) == preset.pattern
+
+
+def test_swing_at_66_moves_offbeat_16ths_to_the_triplet() -> None:
+    swung = swing(GHOST_SNARE, 66)
+    hats = [h.position for h in swung.hits(HAT)]
+
+    assert hats[:4] == [0, F(1, 3), F(1, 2), F(5, 6)]
+    assert [h.velocity for h in swung.hits(HAT)] == [h.velocity for h in GHOST_SNARE.hits(HAT)]
+    assert swung.hits(KICK)[0].position == 0
+
+
+# Dynamics
+
+
+def test_dynamics_sets_each_level() -> None:
+    pattern = DrumPattern(1, {SNARE: [Hit(0, GHOST), Hit(1, NORMAL), Hit(2, ACCENT), Hit(3, 90)]})
+    levelled = dynamics(pattern, Random(0), levels=(30, 80, 110))
+
+    assert [h.velocity for h in levelled.hits(SNARE)] == [30, 80, 110, 80]
+    assert dynamics(pattern, Random(0)).hits(SNARE)[:3] == pattern.hits(SNARE)[:3]
+
+
+def test_dynamics_varies_within_the_spread() -> None:
+    varied = dynamics(repeat(GHOST_SNARE, 4), Random(1), spread=8)
+    hats = [h.velocity for h in varied.hits(HAT)]
+
+    assert {v for v in hats if v > 75} <= set(range(92, 109))
+    assert {v for v in hats if v <= 75} <= set(range(42, 59))
+    assert len(set(hats)) > 4
+
+
+def test_dynamics_refuses_bad_levels() -> None:
+    with pytest.raises(ValueError, match="levels must be velocities from 1 to 127"):
+        dynamics(TRAP, Random(0), levels=(0, 100, 127))
+
+
+# Timing
+
+
+def test_nudge_leaves_the_backbeat_anchors_alone() -> None:
+    pattern = repeat(get_preset("trap-open-hat").pattern, 4)
+    nudged = nudge(pattern, Random(4), F(1, 24))
+
+    for drum in (KICK, SNARE, CLAP):
+        before = pattern.hits(drum)
+        after = nudged.hits(drum)
+        assert [a for a, b in zip(after, before, strict=True) if b.position.denominator == 1] == [
+            b for b in before if b.position.denominator == 1
+        ]
+    assert nudged.hits(HAT) != pattern.hits(HAT)
+
+
+def test_nudge_stays_within_the_spread_and_keeps_order() -> None:
+    pattern = rolls(repeat(GHOST_SNARE, 2), Random(0), 1.0)
+    nudged = nudge(pattern, Random(5), F(1, 24))
+
+    for (_, before), (_, after) in zip(pattern.tracks, nudged.tracks, strict=True):
+        assert len(before) == len(after)
+        for b, a in zip(before, after, strict=True):
+            assert abs(a.position - b.position) <= F(1, 24)
+        assert all(x.position < y.position for x, y in pairwise(after))
+    assert all(0 <= h.position < pattern.length for h in every_hit(nudged))
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_nudged_hits_never_reach_an_anchor_on_the_beat(seed: int) -> None:
+    pattern = DrumPattern(1, {SNARE: [Hit(F(3, 4)), Hit(1), Hit(F(5, 4))]})
+    nudged = nudge(pattern, Random(seed), F(1, 2))
+    before, anchor, after = nudged.hits(SNARE)
+
+    assert anchor == Hit(1)
+    assert 0 <= before.position <= F(3, 4) + F(1, 12)
+    assert F(5, 4) - F(1, 12) <= after.position <= F(5, 4) + F(1, 2)
+
+
+def test_nudge_without_spread_changes_nothing() -> None:
+    assert nudge(GHOST_SNARE, Random(0), F(0)) == GHOST_SNARE
+
+
+# Rolls
+
+
+def test_rolls_at_density_0_change_nothing() -> None:
+    assert rolls(TRAP, Random(0), 0) == TRAP
+
+
+def test_rolls_fill_the_gap_to_the_next_hat_with_rising_velocity() -> None:
+    rolled = rolls(TRAP, Random(9), 1.0)
+    hats = rolled.hits(HAT)
+    originals = {h.position for h in TRAP.hits(HAT)}
+
+    assert len(hats) > len(TRAP.hits(HAT))
+    assert {h.position for h in hats} >= originals
+    rolls_by_start: dict[Fraction, list[Hit]] = {}
+    for hat in hats:
+        start = max(p for p in originals if p <= hat.position)
+        rolls_by_start.setdefault(start, []).append(hat)
+    for start, roll in rolls_by_start.items():
+        steps = {b.position - a.position for a, b in pairwise(roll)}
+        assert len(steps) == 1
+        assert steps <= {F(1, 8), F(1, 6), F(1, 12)}
+        assert roll[-1].position < start + F(1, 2)
+        assert roll[0] in TRAP.hits(HAT)
+        assert [h.velocity for h in roll[1:]] == sorted(h.velocity for h in roll[1:])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_rolls_stop_short_of_an_open_hat(seed: int) -> None:
+    pattern = DrumPattern(1, {HAT: [Hit(0), Hit(F(1, 2))], OPEN_HAT: [Hit(F(1, 4))]})
+    rolled = rolls(pattern, Random(seed), 1.0)
+
+    assert [h.position for h in rolled.hits(HAT) if h.position < F(1, 2)] in (
+        [0, F(1, 8)],
+        [0, F(1, 12), F(1, 6)],
+    )
+    assert rolled.hits(OPEN_HAT) == pattern.hits(OPEN_HAT)
+
+
+def test_no_closed_hat_cuts_off_an_open_hat_in_a_trap_fill() -> None:
+    # The fill opens the last hat of bar 4, leaving room a roll used to run into.
+    trap = get_preset("trap-sixteenth-hats").pattern
+    played = apply_feel(trap, STYLE_FEELS[Style.TRAP], 27, 4)
+    closed = [h.position for h in played.hits(HAT)]
+
+    assert played.hits(OPEN_HAT)
+    for open_hat in played.hits(OPEN_HAT):
+        assert not [p for p in closed if open_hat.position < p < open_hat.position + F(1, 4)]
+
+
+def test_rolls_leave_other_drums_alone() -> None:
+    rolled = rolls(TRAP, Random(9), 1.0)
+
+    for drum in (KICK, CLAP):
+        assert rolled.hits(drum) == TRAP.hits(drum)
+
+
+def test_rolls_on_a_pattern_without_hats_change_nothing() -> None:
+    pattern = parse_pattern("kick x...|....|....|....")
+    assert rolls(pattern, Random(0), 1.0) == pattern
+
+
+def test_a_hat_with_no_room_for_a_roll_is_kept() -> None:
+    dense = DrumPattern(1, {HAT: [Hit(F(k, 8)) for k in range(32)]})
+    assert rolls(dense, Random(0), 1.0) == dense
+
+
+def test_rolls_refuse_a_bad_density() -> None:
+    with pytest.raises(ValueError, match="density must be from 0 to 1"):
+        rolls(TRAP, Random(0), 1.5)
+
+
+# Fills
+
+
+def test_snare_run_adds_the_last_three_16ths() -> None:
+    tracks: dict[Instrument, list[Hit]] = {SNARE: [Hit(1), Hit(3)]}
+    _snare_run(tracks, F(4))
+
+    run = [Hit(F(29, 4), GHOST), Hit(F(15, 2)), Hit(F(31, 4), ACCENT)]
+    assert tracks[SNARE] == [Hit(1), Hit(3), *run]
+
+
+def test_snare_run_uses_the_rim_when_there_is_no_snare_or_clap() -> None:
+    tracks: dict[Instrument, list[Hit]] = {RIM: [Hit(1), Hit(F(15, 4))]}
+    _snare_run(tracks, F(0))
+
+    assert [h.position for h in tracks[RIM]] == [1, F(15, 4), F(13, 4), F(7, 2)]
+
+
+def test_drop_kick_clears_the_second_half_of_the_bar() -> None:
+    tracks: dict[Instrument, list[Hit]] = {KICK: [Hit(0), Hit(F(5, 2)), Hit(4), Hit(F(13, 2))]}
+    _drop_kick(tracks, F(4))
+
+    assert tracks[KICK] == [Hit(0), Hit(F(5, 2)), Hit(4)]
+
+
+def test_open_hat_opens_the_last_hat_of_the_bar() -> None:
+    tracks: dict[Instrument, list[Hit]] = {HAT: [Hit(F(k, 2)) for k in range(16)]}
+    _open_hat(tracks, F(0))
+
+    assert tracks[OPEN_HAT] == [Hit(F(7, 2))]
+    assert Hit(F(7, 2)) not in tracks[HAT]
+    assert len(tracks[HAT]) == 15
+    empty: dict[Instrument, list[Hit]] = {KICK: [Hit(0)]}
+    _open_hat(empty, F(0))
+    assert empty == {KICK: [Hit(0)]}
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_fill_changes_only_its_bar(seed: int) -> None:
+    pattern = repeat(TRAP, 4)
+    filled = fill(pattern, 3, Random(seed))
+
+    for bar in range(3):
+        assert in_bar(filled, bar) == in_bar(pattern, bar)
+    assert in_bar(filled, 3) != in_bar(pattern, 3)
+
+
+def test_fill_refuses_a_bar_outside_the_pattern() -> None:
+    with pytest.raises(ValueError, match="bar must be from 0 to 3"):
+        fill(repeat(TRAP, 4), 4, Random(0))
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_extend_fills_the_end_of_each_phrase(seed: int) -> None:
+    one_bar = get_preset("boom-bap-open-hat").pattern
+    extended = extend(one_bar, 8, Random(seed))
+    looped = repeat(one_bar, 8)
+
+    for bar in (0, 1, 2, 4, 5, 6):
+        assert in_bar(extended, bar) == in_bar(looped, bar)
+    for bar in (3, 7):
+        assert in_bar(extended, bar) != in_bar(looped, bar)
+
+
+def test_extend_without_fills_or_growth_just_loops() -> None:
+    assert extend(TRAP, 4, Random(0), fills=False) == repeat(TRAP, 4)
+    assert extend(TRAP, 2, Random(0)) == TRAP
+    four_bars = repeat(TRAP, 4)
+    assert extend(four_bars, 4, Random(0)) == four_bars
+
+
+# The whole feel
+
+
+def test_a_neutral_feel_changes_nothing() -> None:
+    for preset in PRESETS:
+        assert apply_feel(preset.pattern, Feel(), seed=1) == preset.pattern
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
+def test_same_seed_same_pattern_and_different_seeds_differ(preset: Preset) -> None:
+    feel = STYLE_FEELS[preset.style]
+
+    assert apply_feel(preset.pattern, feel, 11, 4) == apply_feel(preset.pattern, feel, 11, 4)
+    assert apply_feel(preset.pattern, feel, 11, 4) != apply_feel(preset.pattern, feel, 12, 4)
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
+@pytest.mark.parametrize("style", list(Style))
+def test_feels_keep_hits_inside_the_pattern_and_velocities_valid(
+    preset: Preset, style: Style
+) -> None:
+    for seed in range(5):
+        for bars in (1, 2, 4, 8):
+            played = apply_feel(preset.pattern, STYLE_FEELS[style], seed, bars)
+            assert played.bars == bars
+            assert all(0 <= h.position < played.length for h in every_hit(played))
+            assert all(1 <= h.velocity <= 127 for h in every_hit(played))
+
+
+def test_each_style_has_a_sensible_default_feel() -> None:
+    boom_bap, trap = STYLE_FEELS[Style.BOOM_BAP], STYLE_FEELS[Style.TRAP]
+    drill, lofi = STYLE_FEELS[Style.DRILL], STYLE_FEELS[Style.LOFI]
+
+    assert set(STYLE_FEELS) == set(Style)
+    assert boom_bap.swing > 50
+    assert boom_bap.rolls == 0
+    assert trap.swing == drill.swing == 50
+    assert trap.rolls > 0
+    assert drill.rolls > 0
+    assert trap.timing_spread == drill.timing_spread == 0
+    assert lofi.swing >= boom_bap.swing
+    assert lofi.timing_spread > boom_bap.timing_spread
+    assert all(s < b for s, b in zip(lofi.levels, boom_bap.levels, strict=True))
