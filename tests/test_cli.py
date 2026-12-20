@@ -15,10 +15,14 @@ def test_help_lists_the_commands(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         main(["--help"])
     assert exc.value.code == 0
-    assert "drums     hip hop drum patterns" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "drums     hip hop drum patterns" in out
+    assert "melody    melodies in a key" in out
 
 
-@pytest.mark.parametrize("argv", [[], ["drums"]], ids=["musictools", "musictools drums"])
+@pytest.mark.parametrize(
+    "argv", [[], ["drums"], ["melody"]], ids=["musictools", "musictools drums", "musictools melody"]
+)
 def test_a_command_is_needed(capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         main(argv)
@@ -28,6 +32,6 @@ def test_a_command_is_needed(capsys: pytest.CaptureFixture[str], argv: list[str]
 
 def test_an_unknown_command_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exc:
-        main(["melody"])
+        main(["chords"])
     assert exc.value.code == 2
-    assert "invalid choice: 'melody'" in capsys.readouterr().err
+    assert "invalid choice: 'chords'" in capsys.readouterr().err

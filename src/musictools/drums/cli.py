@@ -1,75 +1,37 @@
 """The `musictools drums` command: list the presets, show one, or generate a MIDI file."""
 
 import argparse
-import math
-import os
-import secrets
-import sys
-from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from musictools.command import (
+    HIGHEST_BPM,
+    LOWEST_BPM,
+    SEPARATORS,
+    STYLE_NAMES,
+    CommandError,
+    bars_text,
+    choose_seed,
+    number,
+    report,
+    style_named,
+    whole_number,
+    write_files,
+)
 from musictools.drums.clip import to_clip
 from musictools.drums.drum_map import GENERAL_MIDI, DrumMap, load_drum_map
 from musictools.drums.feel import STYLE_FEELS, apply_feel
 from musictools.drums.pattern import DrumPattern, Instrument
-from musictools.drums.presets import Preset, Style, get_preset, presets_for
+from musictools.drums.presets import Preset, get_preset, presets_for
 from musictools.feel import MAX_SWING, STRAIGHT
 from musictools.midi import midi_bytes
 
 DEFAULT_BARS = 4
 """A 4-bar phrase, so the last bar gets a fill."""
 MAX_BARS = 256
-LOWEST_BPM, HIGHEST_BPM = 20, 999
-"""Ableton Live's tempo range."""
-SEEDS = 10_000
-"""Seeds chosen for you run from 0 to 9999, short enough to type back in."""
 
 _HATS = "hats"  # closed and open hats share a file when split, so the closed hat still chokes
 _NOTATION_KEY = "x hit, X accent, o ghost, . rest; | between beats, || between bars"
-_STYLE_NAMES = ", ".join(style.value for style in Style)
-
-
-class _CommandError(Exception):
-    """A problem to report on the command line, as a sentence, rather than a traceback."""
-
-
-def _bars(count: int) -> str:
-    return f"{count} bar" if count == 1 else f"{count} bars"
-
-
-def _whole_number(low: int, high: int | None = None) -> Callable[[str], int]:
-    def parse(text: str) -> int:
-        try:
-            value = int(text)
-        except ValueError:
-            raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
-        if value < low or (high is not None and value > high):
-            limit = f"from {low} to {high}" if high is not None else f"{low} or more"
-            raise argparse.ArgumentTypeError(f"must be {limit}, not {value}")
-        return value
-
-    return parse
-
-
-def _number(low: float, high: float) -> Callable[[str], float]:
-    def parse(text: str) -> float:
-        try:
-            value = float(text)
-        except ValueError:
-            raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
-        if not (math.isfinite(value) and low <= value <= high):
-            raise argparse.ArgumentTypeError(f"must be from {low:g} to {high:g}, not {text}")
-        return value
-
-    return parse
-
-
-def _style(text: str) -> Style:
-    try:
-        return Style.named(text)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def _preset(text: str) -> Preset:
@@ -98,14 +60,11 @@ def _show(args: argparse.Namespace) -> int:
     preset: Preset = args.preset
     counted = " counted in half time" if preset.half_time else ""
     print(f"{preset.name}: {preset.style}, {_tempo_range(preset)} BPM{counted}, ", end="")
-    print(_bars(preset.pattern.bars))
+    print(bars_text(preset.pattern.bars))
     print(preset.description)
     print()
     print(preset.notation)
     return 0
-
-
-_SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
 
 
 def _target(out: str | None, preset: Preset, seed: int) -> Path:
@@ -119,8 +78,8 @@ def _target(out: str | None, preset: Preset, seed: int) -> Path:
     path = Path(out)  # Path drops a trailing separator, so check the text for one first
     if path.is_dir():
         return path / named
-    if out.endswith(_SEPARATORS):
-        raise _CommandError(f"cannot write to {out}: no such folder")
+    if out.endswith(SEPARATORS):
+        raise CommandError(f"cannot write to {out}: no such folder")
     return path
 
 
@@ -154,22 +113,7 @@ def _midi(pattern: DrumPattern, drum_map: DrumMap, name: str, tempo: float) -> b
     try:
         return midi_bytes(to_clip(pattern, drum_map, name=name, tempo=tempo))
     except ValueError as error:  # the drum map has no note for an instrument played
-        raise _CommandError(str(error)) from None
-
-
-def _write(files: list[tuple[Path, bytes]], *, force: bool) -> None:
-    """Write every file, or none if any is already there and `force` is off."""
-    taken = [str(path) for path, _ in files if path.exists()]
-    if taken and not force:
-        exist = "already exists" if len(taken) == 1 else "already exist"
-        them = "it" if len(taken) == 1 else "them"
-        raise _CommandError(f"{', '.join(taken)} {exist}; pass --force to replace {them}")
-    for path, data in files:
-        try:
-            with path.open("wb" if force else "xb") as file:
-                file.write(data)
-        except OSError as error:
-            raise _CommandError(f"cannot write {path}: {error.strerror or error}") from None
+        raise CommandError(str(error)) from None
 
 
 def _drum_map(path: Path | None) -> DrumMap:
@@ -178,13 +122,13 @@ def _drum_map(path: Path | None) -> DrumMap:
     try:
         return load_drum_map(path)
     except OSError as error:
-        raise _CommandError(f"cannot read drum map {path}: {error.strerror or error}") from None
+        raise CommandError(f"cannot read drum map {path}: {error.strerror or error}") from None
     except (TypeError, ValueError) as error:
-        raise _CommandError(f"bad drum map {error}") from None
+        raise CommandError(f"bad drum map {error}") from None
 
 
 def _generate(args: argparse.Namespace) -> int:
-    seed: int = secrets.randbelow(SEEDS) if args.seed is None else args.seed
+    seed = choose_seed(args.seed)
     if args.preset is None:
         choices = presets_for(args.style)
         preset: Preset = choices[seed % len(choices)]
@@ -206,13 +150,12 @@ def _generate(args: argparse.Namespace) -> int:
             (path, _midi(part, drum_map, clip_name, tempo))
             for path, part, clip_name in _parts(pattern, target, made, split=args.split)
         ]
-        _write(files, force=args.force)
-    except _CommandError as failure:
-        print(f"musictools: error: {failure}", file=sys.stderr)
-        return 1
+        write_files(files, force=args.force)
+    except CommandError as failure:
+        return report(failure)
     for path, _ in files:
         print(f"Wrote {path}")
-    summary = f"{preset.name}: {_bars(args.bars)} at {tempo:g} BPM, seed {seed}"
+    summary = f"{preset.name}: {bars_text(args.bars)} at {tempo:g} BPM, seed {seed}"
     if args.seed is None:
         summary += f" (pass --seed {seed} with the same options to make it again)"
     print(summary)
@@ -223,7 +166,7 @@ def _add_list(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> 
     parser = commands.add_parser(
         "list", help="list the presets", description="List the drum presets."
     )
-    parser.add_argument("--style", type=_style, help=f"only this style: {_STYLE_NAMES}")
+    parser.add_argument("--style", type=style_named, help=f"only this style: {STYLE_NAMES}")
     parser.set_defaults(run=_list)
 
 
@@ -250,34 +193,34 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         "--style",
-        type=_style,
-        help=f"{_STYLE_NAMES}; the seed picks one of the style's presets",
+        type=style_named,
+        help=f"{STYLE_NAMES}; the seed picks one of the style's presets",
     )
     source.add_argument("--preset", type=_preset, help="a preset from `musictools drums list`")
     parser.add_argument(
         "--bars",
-        type=_whole_number(1, MAX_BARS),
+        type=whole_number(1, MAX_BARS),
         default=DEFAULT_BARS,
         help=f"length in bars; every 4th bar gets a fill (default {DEFAULT_BARS})",
     )
     parser.add_argument(
         "--bpm",
-        type=_number(LOWEST_BPM, HIGHEST_BPM),
+        type=number(LOWEST_BPM, HIGHEST_BPM),
         help="tempo stored in the file (default: the middle of the preset's range)",
     )
     parser.add_argument(
         "--swing",
-        type=_whole_number(STRAIGHT, MAX_SWING),
+        type=whole_number(STRAIGHT, MAX_SWING),
         help=f"swing on 16ths, {STRAIGHT} (straight) to {MAX_SWING} (default: the style's)",
     )
     parser.add_argument(
         "--rolls",
-        type=_number(0, 1),
+        type=number(0, 1),
         help="share of closed hats turned into rolls, 0 to 1 (default: the style's)",
     )
     parser.add_argument(
         "--seed",
-        type=_whole_number(0),
+        type=whole_number(0),
         help="the same seed and options make the same file (default: a new one, printed)",
     )
     parser.add_argument(

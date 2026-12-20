@@ -3,20 +3,24 @@
 Command-line tools for making hip hop beats: drum pattern and melody generators that write
 MIDI files you can drag into Ableton Live or any other DAW.
 
-In early development. The drum pattern generator works
-([#7](https://github.com/JustinGOrefice/MusicTools/issues/7)). The melody generator is
-planned in [#13](https://github.com/JustinGOrefice/MusicTools/issues/13).
+In early development. The drum pattern and melody generators work. Melodies that follow a
+chord progression ([#12](https://github.com/JustinGOrefice/MusicTools/issues/12)) and an
+808 bass line generator ([#16](https://github.com/JustinGOrefice/MusicTools/issues/16))
+are planned.
 
 ## Quick start
 
 ```bash
 uv sync                       # create .venv with the project and its dev tools
 uv run musictools drums generate --style trap
+uv run musictools melody generate --key "F# minor" --style trap
 ```
 
-That writes a 4-bar trap pattern to a `.mid` file in the current folder and prints its
-name and tempo. Drag the file onto a Drum Rack in Ableton Live (see
-[Importing into Ableton Live](#importing-into-ableton-live)).
+The first command writes a 4-bar trap pattern to a `.mid` file in the current folder and
+prints its name and tempo. Drag the file onto a Drum Rack in Ableton Live (see
+[Importing into Ableton Live](#importing-into-ableton-live)). The second writes a 4-bar
+trap melody in F# minor to go over it (see
+[Importing melodies into Ableton Live](#importing-melodies-into-ableton-live)).
 
 ## Drum patterns
 
@@ -124,6 +128,118 @@ uv run musictools drums generate --style boom-bap --drum-map my-kit.toml
 A map has no fallback to General MIDI, so it needs a note for every drum the pattern
 plays. That includes the open hat a fill can add, even to a preset without one. If a drum
 is missing, `generate` names it and writes nothing.
+
+## Melodies
+
+```bash
+uv run musictools melody scales                 # the scales, and the styles that use each
+uv run musictools melody generate --key "F# minor" --style trap
+uv run musictools melody generate --key F# --style drill --bars 8 --seed 7
+uv run musictools melody generate --key "C phrygian" --count 5 --out ideas/
+```
+
+`generate` makes a short motif in the key and builds it into a 4 or 8 bar loop of four
+sections, such as the motif three times and then a new ending. Every melody plays one
+note at a time, in 4/4, and comes to rest on the key's tonic or fifth. With `--style`, it
+takes the style's register, rhythm and feel, so it sits over a beat of the same style.
+Without one, it moves in 16ths and is played straight.
+
+The seed decides every random choice, so the same seed and options always give the same
+file. Without `--seed`, a new seed is chosen and printed. The file is named after the key,
+style and seed, like `F#-minor-trap-7.mid`, and so is the track inside it, even with
+`--out`. The name is enough to make the melody again: `--key "F# minor" --style trap
+--seed 7`, with the same `--bars`, `--octave` and `--density`. That holds even when the
+style chose the scale from a tonic alone.
+
+| Option | Default | |
+| --- | --- | --- |
+| `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill` or `lofi`: the register, rhythm, forms and feel |
+| `--bars N` | 4 | 4 or 8 |
+| `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
+| `--octave N` | the style's | Where the range starts: the tonic in this octave, -2 to 8, numbered as in Live, where middle C is C3. Variations can go up to an octave past the range. |
+| `--density SHARE` | the style's | The share of the rhythm's grid steps that start a note, above 0 to 1 |
+| `--seed N` | a new one, printed | Any whole number from 0 |
+| `--count N` | 1 | How many melodies, 1 to 100: see [Several at once](#several-at-once) |
+| `--out PATH` | `KEY-STYLE-SEED.mid` | A path ending in `.mid` names the file. Anything else is a folder, made if it is not there, that the melodies go in under their names. |
+| `--force` | off | Replace files already there. Without it, nothing is overwritten. |
+
+### Several at once
+
+`--count N` makes N melodies, one for each seed counting up from `--seed`, or from a seed
+chosen and printed. Each gets its own line with its key, form and seed, so you can make a
+favourite again on its own, or try it with other options. The same `--seed` and `--count`
+make the same set every time.
+
+```
+$ uv run musictools melody generate --key "C phrygian" --count 5 --out ideas/ --seed 120
+Wrote ideas/C-phrygian-120.mid: C phrygian, form AAAB, seed 120
+Wrote ideas/C-phrygian-121.mid: C phrygian, form AAAB, seed 121
+Wrote ideas/C-phrygian-122.mid: C phrygian, form AA'AA'', seed 122
+Wrote ideas/C-phrygian-123.mid: C phrygian, form ABAB, seed 123
+Wrote ideas/C-phrygian-124.mid: C phrygian, form AA'AA'', seed 124
+5 melodies: 4 bars each at 90 BPM
+```
+
+With `--out` naming a file, the files are numbered instead: `--out take.mid --count 3`
+writes `take-1.mid` to `take-3.mid`. Their tracks still carry the names that make them
+again. If any of the files is already there, none is written without `--force`.
+
+### Melody styles
+
+| Style | Scales a tonic chooses from | Register | Rhythm | Feel |
+| --- | --- | --- | --- | --- |
+| `boom-bap` | Dorian, minor pentatonic | Mid: the tonic in octave 3 | 16ths, about 6 notes a bar, mostly steps | Swung 16ths (58%) like the drums, a little loose |
+| `trap` | harmonic minor, Phrygian | High: octave 4 | Half time, like the drums: 8ths, about 3 or 4 notes a bar, many repeated and short | Straight |
+| `drill` | minor, harmonic minor | Mid, over a tenth | Half time: quarter-note triplets, about 3 notes a bar, leaps of up to an octave | Straight |
+| `lofi` | Dorian, major | Mid | Unhurried 8ths, about 3 or 4 notes a bar, held, moving through the chord | Loose like the drums |
+| (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
+
+The seed also picks one of the style's forms, the order its four sections play in:
+
+| Form | Plays | Styles |
+| --- | --- | --- |
+| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill |
+| `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi |
+| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi |
+
+A variation moves the motif up or down a scale step or two, or an octave, or leaves a
+note out or adds one. A melody in no style can have any form.
+
+### Keys and scales
+
+```
+$ uv run musictools melody scales
+SCALE             IN C               STYLES
+major             C D E F G A B      lofi
+minor             C D Eb F G Ab Bb   drill
+harmonic minor    C D Eb F G Ab B    trap, drill
+dorian            C D Eb F G A Bb    boom-bap, lofi
+phrygian          C Db Eb F G Ab Bb  trap
+minor pentatonic  C Eb F G Bb        boom-bap
+major pentatonic  C D E G A
+blues             C Eb F Gb G Bb
+```
+
+A key is a tonic and one of these scales, in any case, with dashes or spaces:
+`"F# minor"`, `"bb harmonic-minor"`. The tonic is a letter, with `#` or `b` if needed,
+though not Cb, E#, Fb or B#. Minor is natural minor, and `min`, `aeolian` and `natural minor` mean it too, as
+`maj` and `ionian` mean major. Straight after the tonic, `m` means minor and `M` major, as
+in `Bbm` and `CM`.
+
+### Importing melodies into Ableton Live
+
+1. Make a MIDI track and load an instrument onto it: in the browser, open Sounds and drag
+   a preset onto the track, such as one from Piano & Keys or Mallets.
+2. Set the set's tempo to the BPM `generate` printed, as for drums.
+3. Drag the `.mid` file onto a clip slot in Session View, or onto the track in
+   Arrangement View.
+
+To hear a melody over a beat, give the drums the same style and length:
+`drums generate --style trap` and `melody generate --key F# --style trap` both make 4
+bars at 145 BPM. A melody is written on MIDI channel 1. Its range starts at the tonic in
+octave 3 in Live's numbering, or octave 4 for trap; use `--octave` to move it, or
+transpose the clip in Live.
 
 ## Development
 

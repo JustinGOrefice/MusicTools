@@ -88,7 +88,13 @@ class MotifSettings:
     def pitch_range(self, key: Key) -> tuple[int, int]:
         """The lowest and highest pitch a motif in `key` may use: the tonic in `octave`,
         and `span` semitones above it."""
-        low = key.pitch(0, self.octave)
+        try:
+            low = key.pitch(0, self.octave)
+        except ValueError:
+            raise ValueError(
+                f"{key.tonic} in octave {self.octave} is outside the MIDI range, C-2 to G8; "
+                "choose another octave"
+            ) from None
         high = low + self.span
         if high > HIGHEST_PITCH:
             raise ValueError(

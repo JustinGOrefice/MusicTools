@@ -18,6 +18,7 @@ from musictools.theory import (
     Key,
     Scale,
     parse_pitch,
+    parse_tonic,
     pitch_name,
 )
 
@@ -193,6 +194,17 @@ def test_tonics_are_normalised() -> None:
     assert Key("BB", MAJOR).tonic == "Bb"
 
 
+@pytest.mark.parametrize(("text", "tonic"), [("F#", "F#"), (" bb ", "Bb"), ("c", "C")])
+def test_a_tonic_alone_is_read(text: str, tonic: str) -> None:
+    assert parse_tonic(text) == tonic
+
+
+@pytest.mark.parametrize("text", ["H", "Fb", "F# minor", "Am", ""])
+def test_only_a_tonic_is_read_as_one(text: str) -> None:
+    with pytest.raises(ValueError, match="unknown tonic"):
+        parse_tonic(text)
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
@@ -215,6 +227,8 @@ def test_parsers_refuse_what_is_not_text() -> None:
         parse_pitch(60)  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="a key must be a str"):
         Key.parse(None)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="a tonic must be a str"):
+        parse_tonic(1)  # type: ignore[arg-type]
 
 
 def test_keys_refuse_wrong_types() -> None:

@@ -15,6 +15,11 @@ def test_the_range_starts_at_the_tonic_in_the_octave() -> None:
     assert MotifSettings(octave=1, span=7).pitch_range(Key.parse("C major")) == (36, 43)
 
 
+def test_a_tonic_outside_midi_is_named() -> None:
+    with pytest.raises(ValueError, match=r"^B in octave 8 is outside the MIDI range, C-2 to G8"):
+        MotifSettings(octave=8).pitch_range(Key.parse("B major"))
+
+
 @pytest.mark.parametrize(("octave", "message"), [(8, "past the top of the MIDI range"),
                                                   (-3, "outside the MIDI range")])  # fmt: skip
 def test_a_range_outside_midi_is_refused(octave: int, message: str) -> None:
