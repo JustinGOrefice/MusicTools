@@ -13,6 +13,7 @@ from musictools.drums.pattern import (
     Instrument,
     repeat,
 )
+from musictools.drums.presets import PRESETS, Preset, Style, get_preset, presets_for
 
 __all__ = [
     "ACCENT",
@@ -22,13 +23,18 @@ __all__ = [
     "GRIDS",
     "HIT_LENGTH",
     "NORMAL",
+    "PRESETS",
     "DrumMap",
     "DrumPattern",
     "Hit",
     "Instrument",
+    "Preset",
+    "Style",
     "format_pattern",
+    "get_preset",
     "load_drum_map",
     "parse_pattern",
+    "presets_for",
     "repeat",
     "to_clip",
 ]

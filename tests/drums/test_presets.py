@@ -1,0 +1,191 @@
+from collections import Counter
+from fractions import Fraction
+from statistics import mean
+
+import pytest
+
+from musictools.drums import (
+    GENERAL_MIDI,
+    PRESETS,
+    DrumPattern,
+    Instrument,
+    Preset,
+    Style,
+    format_pattern,
+    get_preset,
+    presets_for,
+    to_clip,
+)
+
+F = Fraction
+KICK, SNARE, CLAP, HAT = Instrument.KICK, Instrument.SNARE, Instrument.CLAP, Instrument.CLOSED_HAT
+BACKBEAT = {SNARE, CLAP}
+
+
+def by_style(style: Style) -> list[Preset]:
+    return [preset for preset in PRESETS if preset.style is style]
+
+
+def positions(pattern: DrumPattern, *instruments: Instrument) -> set[Fraction]:
+    return {hit.position for i in instruments for hit in pattern.hits(i)}
+
+
+def beats_in_bar(pattern: DrumPattern, bar: int, *instruments: Instrument) -> set[Fraction]:
+    """Positions within one bar, counted in beats from its start (0 is beat 1)."""
+    start = bar * 4
+    return {p - start for p in positions(pattern, *instruments) if start <= p < start + 4}
+
+
+# The registry as a whole
+
+
+def test_at_least_three_presets_per_style_and_twelve_in_all() -> None:
+    counts = Counter(preset.style for preset in PRESETS)
+
+    assert set(counts) == set(Style)
+    assert min(counts.values()) >= 3
+    assert len(PRESETS) >= 12
+
+
+def test_names_are_unique_and_start_with_their_style() -> None:
+    names = [preset.name for preset in PRESETS]
+
+    assert len(names) == len(set(names))
+    for preset in PRESETS:
+        assert preset.name.startswith(f"{preset.style}-")
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
+def test_every_preset_is_playable(preset: Preset) -> None:
+    pattern = preset.pattern
+
+    assert pattern.bars in {1, 2, 4}
+    assert GENERAL_MIDI.missing(pattern.instruments) == []
+    assert to_clip(pattern).length == pattern.length
+    assert any(pattern.hits(KICK))
+    assert positions(pattern, *BACKBEAT, Instrument.RIM)
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
+def test_every_preset_is_written_as_the_formatter_prints_it(preset: Preset) -> None:
+    # So `drums show` prints a preset exactly as it reads in the source.
+    assert format_pattern(preset.pattern, preset.steps_per_bar) == preset.notation
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
+def test_every_preset_has_a_one_line_description_and_tempo(preset: Preset) -> None:
+    assert 0 < len(preset.description) <= 80
+    assert "\n" not in preset.description
+    low, high = preset.tempo
+    assert low <= preset.default_tempo <= high
+
+
+@pytest.mark.parametrize(
+    ("style", "tempo", "half_time"),
+    [
+        (Style.BOOM_BAP, (85, 95), False),
+        (Style.TRAP, (130, 160), True),
+        (Style.DRILL, (138, 145), True),
+        (Style.LOFI, (70, 90), False),
+    ],
+)
+def test_tempo_and_feel_per_style(style: Style, tempo: tuple[int, int], half_time: bool) -> None:
+    for preset in by_style(style):
+        assert preset.tempo == tempo
+        assert preset.half_time is half_time
+
+
+# What makes each style sound like itself, as #4 describes it
+
+
+@pytest.mark.parametrize("preset", by_style(Style.BOOM_BAP), ids=lambda p: p.name)
+def test_boom_bap_has_kick_on_1_and_backbeat_on_2_and_4(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        assert 0 in beats_in_bar(pattern, bar, KICK)
+        assert {1, 3} <= beats_in_bar(pattern, bar, *BACKBEAT)
+    assert len(positions(pattern, KICK)) > pattern.bars  # a second, syncopated kick
+
+
+def test_a_boom_bap_preset_uses_an_open_hat() -> None:
+    assert any(p.pattern.hits(Instrument.OPEN_HAT) for p in by_style(Style.BOOM_BAP))
+
+
+@pytest.mark.parametrize("preset", by_style(Style.TRAP), ids=lambda p: p.name)
+def test_trap_backbeat_is_on_3_only(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        assert beats_in_bar(pattern, bar, *BACKBEAT) == {2}
+    assert len(pattern.hits(HAT)) >= 8 * pattern.bars - 1  # straight 8ths or 16ths
+
+
+@pytest.mark.parametrize("preset", by_style(Style.DRILL), ids=lambda p: p.name)
+def test_drill_snare_moves_from_3_to_4_over_3_3_2_hats(preset: Preset) -> None:
+    pattern = preset.pattern
+    loud_snares = {h.position for h in pattern.hits(SNARE) if h.velocity >= 100}
+
+    assert pattern.bars == 2
+    assert loud_snares == {2, 4 + 3}
+    tresillo = {F(0), F(3, 4), F(3, 2), F(2), F(11, 4), F(7, 2)}
+    assert tresillo <= beats_in_bar(pattern, 0, HAT)
+
+
+def test_lofi_is_sparser_and_softer_than_boom_bap() -> None:
+    def per_bar(preset: Preset) -> float:
+        hits = sum(len(hits) for _, hits in preset.pattern.tracks)
+        return hits / preset.pattern.bars
+
+    def loudness(preset: Preset) -> float:
+        return mean(h.velocity for _, hits in preset.pattern.tracks for h in hits)
+
+    boom_bap, lofi = by_style(Style.BOOM_BAP), by_style(Style.LOFI)
+    assert max(per_bar(p) for p in lofi) <= min(per_bar(p) for p in boom_bap)
+    assert max(loudness(p) for p in lofi) < min(loudness(p) for p in boom_bap)
+
+
+# Looking presets up
+
+
+def test_get_preset_by_name() -> None:
+    assert get_preset("trap-sparse-kick").style is Style.TRAP
+    assert get_preset(" Drill-Bounce ").name == "drill-bounce"
+    message = r"unknown preset 'trap'; choose one of: boom-bap-classic, "
+    with pytest.raises(ValueError, match=message):
+        get_preset("trap")
+
+
+def test_presets_for_a_style() -> None:
+    assert presets_for() == PRESETS
+    assert presets_for(Style.DRILL) == tuple(by_style(Style.DRILL))
+    assert presets_for("Boom Bap") == tuple(by_style(Style.BOOM_BAP))
+    assert presets_for("lo-fi") == tuple(by_style(Style.LOFI))
+
+
+@pytest.mark.parametrize("name", ["boom bap", "BOOM-BAP", "boombap", "boom_bap"])
+def test_style_names_are_forgiving(name: str) -> None:
+    assert Style.named(name) is Style.BOOM_BAP
+
+
+def test_unknown_styles_list_the_choices() -> None:
+    message = r"unknown style 'jazz'; choose one of: boom-bap, trap, drill, lofi$"
+    with pytest.raises(ValueError, match=message):
+        Style.named("jazz")
+
+
+# Checks a new preset has to pass
+
+
+@pytest.mark.parametrize(
+    ("name", "tempo", "notation", "message"),
+    [
+        ("Trap Thing", (130, 160), "kick x...|....|....|....", "lowercase words joined by -"),
+        ("trap-x", (160, 130), "kick x...|....|....|....", r"tempo range \(160, 130\) must run"),
+        ("trap-x", (0, 130), "kick x...|....|....|....", "must run low to high"),
+        ("trap-x", (130, 160), "kick x..", "trap-x: row 'kick' has 3 steps"),
+    ],
+)
+def test_bad_presets_are_refused(
+    name: str, tempo: tuple[int, int], notation: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        Preset(name, Style.TRAP, "test", tempo, True, notation)
