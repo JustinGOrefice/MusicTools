@@ -47,18 +47,33 @@ def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
     assert set(MELODY_STYLES[style].scales) == scales
 
 
+def notes_a_bar(settings: MotifSettings) -> float:
+    return settings.density * settings.grid.steps_per_bar
+
+
 def test_trap_is_sparse_high_and_repeats_notes() -> None:
     trap, boom_bap = MELODY_STYLES[Style.TRAP].motif, MELODY_STYLES[Style.BOOM_BAP].motif
 
     assert trap.octave > boom_bap.octave
-    assert trap.density < boom_bap.density
+    assert notes_a_bar(trap) < notes_a_bar(boom_bap)
     assert trap.repeats > DEFAULT.repeats
+
+
+@pytest.mark.parametrize(
+    ("style", "grid"),
+    [(Style.TRAP, Grid.EIGHTH), (Style.DRILL, Grid.QUARTER_TRIPLET), (Style.LOFI, Grid.EIGHTH)],
+)
+def test_trap_drill_and_lofi_move_slower_than_boom_bap(style: Style, grid: Grid) -> None:
+    settings = MELODY_STYLES[style].motif
+
+    assert settings.grid is grid
+    assert notes_a_bar(settings) < notes_a_bar(MELODY_STYLES[Style.BOOM_BAP].motif)
 
 
 def test_drill_leaps_wider_on_triplets() -> None:
     drill = MELODY_STYLES[Style.DRILL].motif
 
-    assert drill.grid is Grid.TRIPLET
+    assert drill.grid is Grid.QUARTER_TRIPLET
     assert drill.largest_leap > DEFAULT.largest_leap
     assert drill.leaps > DEFAULT.leaps
 
@@ -116,7 +131,7 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         assert first != generate_melody(style, "E", 10, bars=8)
 
 
-@pytest.mark.parametrize(("style", "step"), [(Style.TRAP, F(1, 4)), (Style.DRILL, F(1, 3))])
+@pytest.mark.parametrize(("style", "step"), [(Style.TRAP, F(1, 2)), (Style.DRILL, F(2, 3))])
 def test_trap_and_drill_are_straight_and_on_the_grid(style: Style, step: Fraction) -> None:
     for seed in SEEDS:
         starts = [note.start for note in generate_melody(style, "C", seed).clip.notes]
@@ -124,19 +139,39 @@ def test_trap_and_drill_are_straight_and_on_the_grid(style: Style, step: Fractio
         assert all((start / step).denominator == 1 for start in starts)
 
 
-@pytest.mark.parametrize("style", [Style.BOOM_BAP, Style.LOFI])
-def test_boom_bap_and_lofi_swing_with_their_drums(style: Style) -> None:
+def swung_16ths(style: Style) -> list[int]:
+    """Which 16th of the bar each note of the style's melodies starts on, checking that
+    each is on the drums' swung 16ths, give or take the drums' loose timing."""
     feel = STYLE_FEELS[style]
     swung = [swing_time(F(k, 4), feel.swing) for k in range(17)]  # to the next bar's first beat
     loose = feel.timing_spread + F(1, TICKS_PER_BEAT)
-    off_beat_16ths = 0
+    places = []
     for seed in SEEDS:
         for note in generate_melody(style, "A", seed).clip.notes:
             nearest = min(swung, key=lambda time: abs(note.start % 4 - time))
 
             assert abs(note.start % 4 - nearest) <= loose
-            off_beat_16ths += swung.index(nearest) % 2
-    assert off_beat_16ths > 100  # the swung 16ths, which differ from straight ones
+            places.append(swung.index(nearest))
+    return places
+
+
+@pytest.mark.parametrize("style", [Style.BOOM_BAP, Style.LOFI])
+def test_boom_bap_and_lofi_play_on_their_drums_swung_grid(style: Style) -> None:
+    assert swung_16ths(style)
+
+
+def test_boom_bap_swings_its_off_beat_16ths() -> None:
+    off_beat = [place % 2 for place in swung_16ths(Style.BOOM_BAP)]
+
+    assert sum(off_beat) > 100  # the swung 16ths, which differ from straight ones
+
+
+def test_lofi_moves_in_8ths_give_or_take_its_loose_timing() -> None:
+    loose = 2 * STYLE_FEELS[Style.LOFI].timing_spread
+    for seed in SEEDS:
+        starts = [note.start for note in generate_melody(Style.LOFI, "A", seed).clip.notes]
+
+        assert all(b - a >= F(1, 2) - loose for a, b in pairwise(starts))
 
 
 @pytest.mark.parametrize(

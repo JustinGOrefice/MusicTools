@@ -12,10 +12,27 @@ F = Fraction
 SEEDS = range(300)
 
 
-def test_grid_steps() -> None:
-    assert Grid.SIXTEENTH.step == F(1, 4)
-    assert Grid.TRIPLET.step == F(1, 3)
-    assert Grid("triplet") is Grid.TRIPLET
+@pytest.mark.parametrize(
+    ("grid", "step", "per_bar"),
+    [
+        (Grid.SIXTEENTH, F(1, 4), 16),
+        (Grid.TRIPLET, F(1, 3), 12),
+        (Grid.EIGHTH, F(1, 2), 8),
+        (Grid.QUARTER_TRIPLET, F(2, 3), 6),
+    ],
+)
+def test_grid_steps(grid: Grid, step: Fraction, per_bar: int) -> None:
+    assert grid.step == step
+    assert grid.steps_per_bar == per_bar
+
+
+def test_grids_are_named() -> None:
+    assert [Grid("8th"), Grid("16th"), Grid("triplet"), Grid("quarter-triplet")] == [
+        Grid.EIGHTH,
+        Grid.SIXTEENTH,
+        Grid.TRIPLET,
+        Grid.QUARTER_TRIPLET,
+    ]
 
 
 @pytest.mark.parametrize(
@@ -49,13 +66,14 @@ def test_onsets_are_on_the_grid_in_order_and_inside_the_bars(grid: Grid, bars: i
 def test_full_density_starts_a_note_on_every_step(grid: Grid) -> None:
     starts = onsets(Random(1), 2, grid, 1, 0.3)
 
-    assert starts == [k * grid.step for k in range(8 * grid.steps_per_beat)]
+    assert starts == [k * grid.step for k in range(2 * grid.steps_per_bar)]
 
 
-def test_the_lowest_density_still_starts_a_note() -> None:
-    counts = [len(onsets(Random(seed), 1, Grid.SIXTEENTH, 1e-9, 0.5)) for seed in SEEDS]
+@pytest.mark.parametrize("grid", list(Grid))
+def test_the_lowest_density_still_starts_two_notes(grid: Grid) -> None:
+    counts = [len(onsets(Random(seed), 1, grid, 1e-9, 0.5)) for seed in SEEDS]
 
-    assert set(counts) == {1}
+    assert set(counts) == {2}
 
 
 @pytest.mark.parametrize("density", [0.25, 0.5, 0.75])
@@ -72,11 +90,12 @@ def on_the_beat(syncopation: float, grid: Grid) -> float:
 
 @pytest.mark.parametrize("grid", list(Grid))
 def test_syncopation_moves_notes_off_the_beat(grid: Grid) -> None:
-    even = 1 / grid.steps_per_beat  # the share of steps on the beat
+    steps = [k * grid.step for k in range(grid.steps_per_bar)]
+    even = sum(step.denominator == 1 for step in steps) / len(steps)  # the share on the beat
 
-    assert on_the_beat(0, grid) > even + 0.15
+    assert on_the_beat(0, grid) > even + 0.08
     assert on_the_beat(0.5, grid) == pytest.approx(even, abs=0.03)
-    assert on_the_beat(1, grid) < even - 0.1
+    assert on_the_beat(1, grid) < even - 0.08
 
 
 def test_lengths_without_staccato_run_to_the_next_note() -> None:

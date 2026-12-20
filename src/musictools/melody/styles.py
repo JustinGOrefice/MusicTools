@@ -40,12 +40,19 @@ class MelodyStyle:
 
 
 MELODY_STYLES = {
-    # Dark and sparse, high up: room for bells and plucks over the 808, with short notes
-    # and repeated ones.
+    # In half time, as the drums are felt: on 8ths, the 16ths of the half-time beat. Dark
+    # and sparse, high up: room for bells and plucks over the 808, with short notes and
+    # repeated ones.
     Style.TRAP: MelodyStyle(
         scales=(HARMONIC_MINOR, PHRYGIAN),
         motif=MotifSettings(
-            octave=4, density=0.3, syncopation=0.4, leaps=0.15, repeats=0.4, staccato=0.5
+            grid=Grid.EIGHTH,
+            octave=4,
+            density=0.45,
+            syncopation=0.4,
+            leaps=0.15,
+            repeats=0.4,
+            staccato=0.4,
         ),
         forms=(Form.AAAB, Form.AA1AA2),
     ),
@@ -55,29 +62,31 @@ MELODY_STYLES = {
         motif=MotifSettings(octave=3, density=0.4, syncopation=0.35),
         forms=(Form.AAAB, Form.ABAB),
     ),
-    # US drill: triplet rhythms and wide leaps, up to an octave, in minor.
+    # US drill, in half time like trap: quarter-note triplets, the 8th-note triplets of
+    # the half-time beat, with wide leaps, up to an octave, in minor.
     Style.DRILL: MelodyStyle(
         scales=(NATURAL_MINOR, HARMONIC_MINOR),
         motif=MotifSettings(
-            grid=Grid.TRIPLET,
+            grid=Grid.QUARTER_TRIPLET,
             octave=3,
             span=15,
-            density=0.45,
-            syncopation=0.5,
+            density=0.5,
+            syncopation=0.4,
             leaps=0.35,
             largest_leap=12,
             repeats=0.15,
-            staccato=0.35,
+            staccato=0.3,
         ),
         forms=(Form.AAAB, Form.ABAB),
     ),
-    # Laid back: swung harder and looser with the drums, held notes moving through the
+    # Laid back: unhurried 8ths, loosened like the drums, held notes moving through the
     # chord like an arpeggio.
     Style.LOFI: MelodyStyle(
         scales=(DORIAN, MAJOR),
         motif=MotifSettings(
+            grid=Grid.EIGHTH,
             octave=3,
-            density=0.35,
+            density=0.45,
             syncopation=0.4,
             leaps=0.1,
             repeats=0.1,

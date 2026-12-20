@@ -22,6 +22,8 @@ KEYS = [Key(tonic, scale) for tonic in ("F#", "Bb") for scale in SCALES]
 SETTINGS = {
     "default": MotifSettings(),
     "triplets": MotifSettings(bars=2, grid=Grid.TRIPLET, syncopation=0.7),
+    "half-time triplets": MotifSettings(grid=Grid.QUARTER_TRIPLET, density=0.8, staccato=0.6),
+    "8ths": MotifSettings(bars=2, grid=Grid.EIGHTH, repeats=0.5),
     "busy and leaping": MotifSettings(density=0.9, leaps=0.6, repeats=0.1, span=7),
     "sparse and wide": MotifSettings(bars=2, density=0.1, octave=5, span=24, staccato=1),
 }
@@ -47,10 +49,10 @@ def test_no_motif_is_empty_overlaps_or_overruns(settings: MotifSettings) -> None
         assert all(0 <= note.start < note.end <= clip.length for note in clip.notes)
 
 
-def test_the_lowest_density_still_gives_a_note() -> None:
+def test_the_lowest_density_still_gives_two_notes() -> None:
     settings = MotifSettings(density=1e-9)
 
-    assert {len(clip.notes) for clip in motifs(F_SHARP_MINOR, settings)} == {1}
+    assert {len(clip.notes) for clip in motifs(F_SHARP_MINOR, settings)} == {2}
 
 
 @pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())

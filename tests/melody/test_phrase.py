@@ -39,6 +39,8 @@ KEYS = [Key(tonic, scale) for tonic in ("F#", "Bb") for scale in SCALES]
 SETTINGS = {
     "default": MotifSettings(),
     "triplets": MotifSettings(grid=Grid.TRIPLET, syncopation=0.7, leaps=0.4, largest_leap=12),
+    "half-time triplets": MotifSettings(grid=Grid.QUARTER_TRIPLET, density=0.6, leaps=0.4),
+    "8ths": MotifSettings(grid=Grid.EIGHTH, arpeggio=0.5, staccato=0.5),
     "busy and arpeggiated": MotifSettings(density=0.9, arpeggio=0.6, span=7),
     "sparse and wide": MotifSettings(density=0.1, octave=5, span=24, staccato=1),
 }

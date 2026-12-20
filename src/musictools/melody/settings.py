@@ -38,7 +38,8 @@ class MotifSettings:
     """How a motif is made.
 
     - `bars`: 1 or 2.
-    - `grid`: the grid notes start on, 16ths or 8th-note triplets.
+    - `grid`: the grid notes start on: 16ths, 8th-note triplets, 8ths or quarter-note
+      triplets.
     - `density`: the share of grid steps that start a note, more than 0 and at most 1.
     - `syncopation`: 0 favours the beats, 0.5 favours nothing, 1 favours the steps between.
     - `octave`: where the range starts: the key's tonic in this octave, counted as in
