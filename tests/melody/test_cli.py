@@ -116,7 +116,8 @@ def test_a_style_plays_at_its_drums_tempo(here: Path, style: Style) -> None:
     tempos = {preset.default_tempo for preset in presets_for(style)}
 
     assert len(tempos) == 1
-    assert tempo_of(here / f"A-minor-{style.value}-1.mid") == round(60_000_000 / tempos.pop())
+    (tempo,) = tempos
+    assert tempo_of(here / f"A-minor-{style.value}-1.mid") == round(60_000_000 / tempo)
 
 
 def test_generate_without_a_style_is_plain(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
