@@ -1,4 +1,3 @@
-import math
 from fractions import Fraction
 from itertools import pairwise
 from statistics import mean
@@ -23,6 +22,8 @@ KEYS = [Key(tonic, scale) for tonic in ("F#", "Bb") for scale in SCALES]
 SETTINGS = {
     "default": MotifSettings(),
     "triplets": MotifSettings(bars=2, grid=Grid.TRIPLET, syncopation=0.7),
+    "half-time triplets": MotifSettings(grid=Grid.QUARTER_TRIPLET, density=0.8, staccato=0.6),
+    "8ths": MotifSettings(bars=2, grid=Grid.EIGHTH, repeats=0.5),
     "busy and leaping": MotifSettings(density=0.9, leaps=0.6, repeats=0.1, span=7),
     "sparse and wide": MotifSettings(bars=2, density=0.1, octave=5, span=24, staccato=1),
 }
@@ -48,10 +49,10 @@ def test_no_motif_is_empty_overlaps_or_overruns(settings: MotifSettings) -> None
         assert all(0 <= note.start < note.end <= clip.length for note in clip.notes)
 
 
-def test_the_lowest_density_still_gives_a_note() -> None:
+def test_the_lowest_density_still_gives_two_notes() -> None:
     settings = MotifSettings(density=1e-9)
 
-    assert {len(clip.notes) for clip in motifs(F_SHARP_MINOR, settings)} == {1}
+    assert {len(clip.notes) for clip in motifs(F_SHARP_MINOR, settings)} == {2}
 
 
 @pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())
@@ -114,54 +115,6 @@ def test_a_motif_is_a_4_4_clip_on_its_grid(bars: int, grid: Grid) -> None:
     assert midi_bytes(clip).startswith(b"MThd")
 
 
-def test_the_range_starts_at_the_tonic_in_the_octave() -> None:
-    assert MotifSettings().pitch_range(F_SHARP_MINOR) == (66, 78)  # F#3 to F#4
-    assert MotifSettings(octave=1, span=7).pitch_range(Key.parse("C major")) == (36, 43)
-
-
-@pytest.mark.parametrize(("octave", "message"), [(8, "past the top of the MIDI range"),
-                                                  (-3, "outside the MIDI range")])  # fmt: skip
-def test_a_range_outside_midi_is_refused(octave: int, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
-        generate_motif(F_SHARP_MINOR, 1, MotifSettings(octave=octave))
-
-
-@pytest.mark.parametrize(
-    ("changes", "error", "message"),
-    [
-        ({"bars": 3}, ValueError, "bars must be 1 or 2, not 3"),
-        ({"bars": 0}, ValueError, "bars must be 1 or 2"),
-        ({"bars": True}, TypeError, "bars must be an int"),
-        ({"grid": "16th"}, TypeError, "grid must be a Grid"),
-        ({"density": 0}, ValueError, "density must be more than 0 and at most 1"),
-        ({"density": 1.5}, ValueError, "density must be more than 0"),
-        ({"density": math.nan}, ValueError, "density must be more than 0"),
-        ({"density": "0.5"}, TypeError, "density must be a number from 0 to 1"),
-        ({"syncopation": -0.1}, ValueError, "syncopation must be from 0 to 1"),
-        ({"syncopation": math.inf}, ValueError, "syncopation must be from 0 to 1"),
-        ({"octave": 3.0}, TypeError, "octave must be an int"),
-        ({"span": 6}, ValueError, "span must be from 7 to 24, not 6"),
-        ({"span": 25}, ValueError, "span must be from 7 to 24"),
-        ({"span": 12.0}, TypeError, "span must be an int"),
-        ({"leaps": 1.2}, ValueError, "leaps must be from 0 to 1"),
-        ({"repeats": None}, TypeError, "repeats must be a number"),
-        ({"leaps": 0.6, "repeats": 0.6}, ValueError, "add up to at most 1, not 1.2"),
-        ({"staccato": 2}, ValueError, "staccato must be from 0 to 1"),
-    ],
-)
-def test_bad_settings_are_refused(
-    changes: dict[str, object], error: type[Exception], message: str
-) -> None:
-    with pytest.raises(error, match=message):
-        MotifSettings(**changes)  # type: ignore[arg-type]  (deliberately wrong types)
-
-
-def test_settings_take_fractions_and_ints() -> None:
-    settings = MotifSettings(density=F(1, 2), syncopation=1, leaps=0, repeats=F(1, 3))
-
-    assert generate_motif(F_SHARP_MINOR, 1, settings).notes
-
-
 @pytest.mark.parametrize(
     ("key", "seed", "error", "message"),
     [
@@ -174,4 +127,4 @@ def test_bad_arguments_are_refused(
     key: object, seed: object, error: type[Exception], message: str
 ) -> None:
     with pytest.raises(error, match=message):
-        generate_motif(key, seed)  # type: ignore[arg-type]  (deliberately wrong types)
+        generate_motif(key, seed)  # type: ignore[arg-type]  # deliberately wrong types

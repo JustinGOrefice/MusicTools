@@ -8,21 +8,39 @@ from random import Random
 BEATS_PER_BAR = 4
 """Motifs are in 4/4."""
 
+FEWEST_NOTES = 2
+"""The fewest notes `onsets` starts, so that a motif moves however sparse it is."""
+
 
 class Grid(StrEnum):
-    """The grid notes start on: 16ths, or 8th-note triplets (three to a beat)."""
+    """The grid notes start on.
+
+    8ths and quarter-note triplets suit a half-time feel, as in trap and drill, where the
+    beat is felt at half the tempo: there they move as 16ths and 8th-note triplets would
+    at the slower tempo.
+    """
 
     SIXTEENTH = "16th"
-    TRIPLET = "triplet"
-
-    @property
-    def steps_per_beat(self) -> int:
-        return 4 if self is Grid.SIXTEENTH else 3
+    TRIPLET = "triplet"  # 8th-note triplets, three to a beat
+    EIGHTH = "8th"
+    QUARTER_TRIPLET = "quarter-triplet"  # three to two beats
 
     @property
     def step(self) -> Fraction:
         """One step of the grid, in beats."""
-        return Fraction(1, self.steps_per_beat)
+        return _STEPS[self]
+
+    @property
+    def steps_per_bar(self) -> int:
+        return int(BEATS_PER_BAR / self.step)
+
+
+_STEPS = {
+    Grid.SIXTEENTH: Fraction(1, 4),
+    Grid.TRIPLET: Fraction(1, 3),
+    Grid.EIGHTH: Fraction(1, 2),
+    Grid.QUARTER_TRIPLET: Fraction(2, 3),
+}
 
 
 def metric_strength(position: Fraction) -> Fraction:
@@ -39,14 +57,14 @@ def is_strong_beat(position: Fraction) -> bool:
 def onsets(
     rng: Random, bars: int, grid: Grid, density: float, syncopation: float
 ) -> list[Fraction]:
-    """Where notes start, in time order: about `density` of the grid's steps, at least one.
+    """Where notes start, in time order: about `density` of the grid's steps, at least two.
 
     `syncopation` decides which steps. At 0 the beats are favoured over the steps
     between them, at 0.5 every step is as likely, and at 1 the steps off the beat are
     favoured, the weakest most of all.
     """
-    steps = [k * grid.step for k in range(bars * BEATS_PER_BAR * grid.steps_per_beat)]
-    count = max(1, sum(rng.random() < density for _ in steps))
+    steps = [k * grid.step for k in range(bars * grid.steps_per_bar)]
+    count = max(FEWEST_NOTES, sum(rng.random() < density for _ in steps))
     exponent = 1 - 2 * syncopation
     weights = [float(metric_strength(step)) ** exponent for step in steps]
     chosen = []

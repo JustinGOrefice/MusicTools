@@ -78,7 +78,7 @@ max-complexity = 10
 "tests/**" = ["S101", "PLR2004", "PLC0415", "S311"]  # asserts, literal values, local imports, seeded random
 "src/musictools/**cli.py" = ["T201"]                 # the CLI prints
 "src/musictools/drums/feel.py" = ["S311"]            # seeded random for groove, not security
-"src/musictools/melody/motif.py" = ["S311"]          # seeded random for melodies, not security
+"src/musictools/melody/**" = ["S311"]                # seeded random for melodies, not security
 
 [tool.mypy]
 python_version = "3.15"
