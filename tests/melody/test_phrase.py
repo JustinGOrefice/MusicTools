@@ -1,0 +1,353 @@
+from dataclasses import replace
+from fractions import Fraction
+from itertools import pairwise
+from random import Random
+
+import pytest
+
+from musictools.melody import (
+    Form,
+    Grid,
+    MotifSettings,
+    generate_motif,
+    generate_phrase,
+    home_pitch_classes,
+)
+from musictools.melody.phrase import (
+    VARIATION_ROOM,
+    Section,
+    _add,
+    _add_at,
+    _candidates,
+    _Context,
+    _drop,
+    _move,
+    _new_ending,
+    _octave,
+    _resolve,
+    _shift,
+)
+from musictools.midi import Clip, Note, midi_bytes
+from musictools.theory import SCALES, Key
+
+F = Fraction
+SEEDS = range(100)
+C_MAJOR = Key.parse("C major")
+F_SHARP_MINOR = Key.parse("F# minor")
+KEYS = [Key(tonic, scale) for tonic in ("F#", "Bb") for scale in SCALES]
+
+SETTINGS = {
+    "default": MotifSettings(),
+    "triplets": MotifSettings(grid=Grid.TRIPLET, syncopation=0.7, leaps=0.4, largest_leap=12),
+    "busy and arpeggiated": MotifSettings(density=0.9, arpeggio=0.6, span=7),
+    "sparse and wide": MotifSettings(density=0.1, octave=5, span=24, staccato=1),
+}
+
+
+def sections(clip: Clip) -> list[Section]:
+    """The phrase's four sections, each timed from its own start."""
+    length = clip.length / 4
+    return [
+        tuple(
+            Note(note.pitch, note.start - index * length, note.duration, note.velocity)
+            for note in clip.notes
+            if index * length <= note.start < (index + 1) * length
+        )
+        for index in range(4)
+    ]
+
+
+def reach(key: Key, settings: MotifSettings) -> tuple[int, int]:
+    low, high = settings.pitch_range(key)
+    return low - VARIATION_ROOM, high + VARIATION_ROOM
+
+
+def context(key: Key = C_MAJOR, settings: MotifSettings | None = None) -> _Context:
+    """The context a one-bar section in C major is varied in: C2 to C5 by default."""
+    settings = settings or MotifSettings()
+    low, high = reach(key, settings)
+    return _Context(key, settings, tuple(key.pitches(low, high)), F(4))
+
+
+def test_forms_name_their_four_sections() -> None:
+    assert Form.AAAB.sections == ("A", "A", "A", "B")
+    assert Form.ABAB.sections == ("A", "B", "A", "B")
+    assert Form.AA1AA2.sections == ("A", "A'", "A", "A''")
+    assert Form("AA'AA''") is Form.AA1AA2
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+@pytest.mark.parametrize("form", list(Form))
+@pytest.mark.parametrize("key", KEYS, ids=str)
+def test_a_phrase_is_its_length_in_its_key_and_one_note_at_a_time(
+    key: Key, form: Form, bars: int
+) -> None:
+    low, high = reach(key, MotifSettings())
+    for seed in range(25):
+        clip = generate_phrase(key, seed, bars=bars, form=form)
+
+        assert clip.length == 4 * bars
+        assert clip.time_signature == (4, 4)
+        assert all(note.pitch in key and low <= note.pitch <= high for note in clip.notes)
+        assert all(a.end <= b.start for a, b in pairwise(clip.notes))
+        assert all(0 <= note.start < note.end <= clip.length for note in clip.notes)
+
+
+@pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())
+@pytest.mark.parametrize("form", list(Form))
+def test_settings_keep_a_phrase_in_its_key_and_its_length(
+    settings: MotifSettings, form: Form
+) -> None:
+    low, high = reach(F_SHARP_MINOR, settings)
+    for bars in (4, 8):
+        for seed in SEEDS:
+            clip = generate_phrase(F_SHARP_MINOR, seed, bars=bars, form=form, settings=settings)
+
+            assert all(note.pitch in F_SHARP_MINOR for note in clip.notes)
+            assert all(low <= note.pitch <= high for note in clip.notes)
+            assert all(a.end <= b.start for a, b in pairwise(clip.notes))
+            assert clip.notes[-1].end <= clip.length == 4 * bars
+
+
+@pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())
+@pytest.mark.parametrize("bars", [4, 8])
+def test_each_form_repeats_as_it_names(settings: MotifSettings, bars: int) -> None:
+    for seed in SEEDS:
+        a, a_, a2, b = sections(
+            generate_phrase(F_SHARP_MINOR, seed, bars=bars, form=Form.AAAB, settings=settings)
+        )
+        assert a == a_ == a2 != b
+
+        a, b, a2, b2 = sections(
+            generate_phrase(F_SHARP_MINOR, seed, bars=bars, form=Form.ABAB, settings=settings)
+        )
+        assert a == a2 != b == b2
+
+        a, varied, a2, varied2 = sections(
+            generate_phrase(F_SHARP_MINOR, seed, bars=bars, form=Form.AA1AA2, settings=settings)
+        )
+        assert a == a2
+        assert len({a, varied, varied2}) == 3
+
+
+@pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())
+@pytest.mark.parametrize("form", list(Form))
+def test_the_last_bar_ends_on_the_tonic_or_fifth(settings: MotifSettings, form: Form) -> None:
+    for key in (F_SHARP_MINOR, Key.parse("Eb minor pentatonic")):
+        for bars in (4, 8):
+            for seed in SEEDS:
+                clip = generate_phrase(key, seed, bars=bars, form=form, settings=settings)
+                last = clip.notes[-1]
+
+                assert last.start >= clip.length - 4
+                assert last.pitch % 12 in home_pitch_classes(key)
+
+
+@pytest.mark.parametrize(("bars", "motif_bars"), [(4, 1), (8, 2)])
+def test_a_is_the_motif_the_same_seed_makes(bars: int, motif_bars: int) -> None:
+    settings = MotifSettings(bars=2 if motif_bars == 1 else 1)  # the phrase sets the bars
+    for seed in range(20):
+        a = sections(generate_phrase(F_SHARP_MINOR, seed, bars=bars, settings=settings))[0]
+        motif = generate_motif(F_SHARP_MINOR, seed, replace(settings, bars=motif_bars))
+
+        assert a == motif.notes
+
+
+def test_the_same_seed_gives_the_same_phrase() -> None:
+    for seed in range(20):
+        first = generate_phrase(F_SHARP_MINOR, seed, bars=8, form=Form.AA1AA2)
+        again = generate_phrase(F_SHARP_MINOR, seed, bars=8, form=Form.AA1AA2)
+
+        assert first == again
+        assert midi_bytes(first) == midi_bytes(again)
+    phrases = {generate_phrase(F_SHARP_MINOR, seed).notes for seed in SEEDS}
+    assert len(phrases) == len(SEEDS)
+
+
+@pytest.mark.parametrize(
+    ("key", "home"),
+    [("C major", {0, 7}), ("F# minor", {6, 1}), ("A minor pentatonic", {9, 4}),
+     ("E blues", {4, 11})],
+)  # fmt: skip
+def test_home_is_the_tonic_and_fifth(key: str, home: set[int]) -> None:
+    assert home_pitch_classes(Key.parse(key)) == home
+
+
+SECTION = (Note(60, 0, 1), Note(64, 1, F(1, 2)), Note(67, 2, 2))  # C3, E3 and G3, a bar
+
+
+def pitches(section: Section) -> list[int]:
+    return [note.pitch for note in section]
+
+
+def test_a_shift_moves_every_note_by_scale_notes() -> None:
+    assert pitches(_shift(SECTION, context(), 1) or ()) == [62, 65, 69]
+    assert pitches(_shift(SECTION, context(), -2) or ()) == [57, 60, 64]
+    assert _shift(SECTION, context(), 30) is None  # out of reach
+
+
+def test_a_random_move_is_one_or_two_scale_notes() -> None:
+    moved = {tuple(pitches(_move(SECTION, context(), Random(seed)) or ())) for seed in SEEDS}
+
+    assert moved == {(57, 60, 64), (59, 62, 65), (62, 65, 69), (64, 67, 71)}
+
+
+def test_an_octave_moves_every_note_twelve_semitones_either_way() -> None:
+    moved = {tuple(pitches(_octave(SECTION, context(), Random(seed)) or ())) for seed in SEEDS}
+
+    assert moved == {(72, 76, 79), (48, 52, 55)}
+
+
+def test_an_octave_stays_in_reach() -> None:
+    narrow = _Context(C_MAJOR, MotifSettings(), tuple(C_MAJOR.pitches(48, 79)), F(4))
+    high = (Note(72, 0, 1), Note(76, 1, 1))
+
+    assert pitches(_octave(high, narrow, Random(1)) or ()) == [60, 64]
+    narrower = replace(narrow, reach=tuple(C_MAJOR.pitches(55, 72)))
+    assert _octave(SECTION, narrower, Random(1)) is None
+
+
+def test_a_drop_leaves_one_note_out() -> None:
+    for seed in range(20):
+        dropped = _drop(SECTION, context(), Random(seed)) or ()
+
+        assert len(dropped) == 2
+        assert set(dropped) < set(SECTION)
+    assert _drop(SECTION[:1], context(), Random(1)) is None
+
+
+def test_an_added_note_is_a_step_from_the_one_before_and_cuts_it_short() -> None:
+    added = _add_at(SECTION, context(), Random(1), F(3))
+
+    assert [n.start for n in added] == [0, 1, 2, 3]
+    assert added[2] == Note(67, 2, 1, SECTION[2].velocity)  # G3 now stops at beat 4
+    assert added[3].pitch in {65, 69}  # F3 or A3
+    assert added[3].end == 4
+
+
+def test_an_added_note_before_the_first_steps_from_it() -> None:
+    added = _add_at(SECTION[1:], context(), Random(1), F(1, 2))
+
+    assert added[0].start == F(1, 2)
+    assert added[0].end == 1
+    assert added[0].pitch in {62, 65}  # a step from E3
+
+
+def test_an_added_note_at_the_edge_of_the_reach_steps_inwards() -> None:
+    ctx = context()
+    lowest = (Note(ctx.reach[0], 0, 1),)
+    added = {_add_at(lowest, ctx, Random(seed), F(1))[1].pitch for seed in range(20)}
+
+    assert added == {ctx.reach[1]}
+
+
+def test_an_added_note_needs_a_free_step() -> None:
+    full = tuple(Note(60, F(k, 4), F(1, 4)) for k in range(16))
+
+    assert _add(full, context(), Random(1)) is None
+    added = _add(SECTION, context(), Random(1)) or ()
+    assert len(added) == 4
+
+
+def test_a_new_ending_keeps_the_first_half_and_replaces_the_second() -> None:
+    for seed in SEEDS:
+        ended = _new_ending(SECTION, context(), Random(seed))
+        first = [note for note in ended if note.start < 2]
+        second = [note for note in ended if note.start >= 2]
+
+        assert first == list(SECTION[:2])
+        assert second
+        assert all(note.pitch in C_MAJOR for note in second)
+        assert all(a.end <= b.start for a, b in pairwise(ended))
+        assert ended[-1].end <= 4
+
+
+def test_a_new_ending_cuts_a_note_held_across_the_middle() -> None:
+    held = (Note(60, 1, 2), Note(62, 3, 1))
+
+    ended = _new_ending(held, context(), Random(1))
+
+    assert ended[0] == Note(60, 1, 1, held[0].velocity)
+
+
+def test_a_new_ending_after_a_silent_first_half_starts_anywhere() -> None:
+    late = (Note(67, 3, 1),)
+
+    assert _new_ending(late, context(), Random(1))
+
+
+def test_resolving_moves_the_last_note_to_the_nearest_tonic_or_fifth() -> None:
+    resolved = _resolve(SECTION, context(), Random(1))
+
+    assert resolved[:2] == SECTION[:2]
+    assert resolved[2] == SECTION[2]  # G3 is the fifth already
+    on_a = (*SECTION[:2], Note(69, 2, 2))
+    assert _resolve(on_a, context(), Random(1))[2].pitch == 67  # A3 to G3
+    on_d = (*SECTION[:2], Note(62, 2, 2))
+    assert _resolve(on_d, context(), Random(1))[2].pitch == 60  # D3 to C3, not G3
+
+
+def test_resolving_a_silent_last_bar_adds_a_note_on_its_first_beat() -> None:
+    ctx = replace(context(), length=F(8))
+    held = (Note(64, 0, 1), Note(62, 2, 4))  # D3 held from beat 3 into the second bar
+
+    resolved = _resolve(held, ctx, Random(1))
+
+    assert resolved[1] == Note(62, 2, 2, held[1].velocity)
+    assert resolved[2].start == 4
+    assert resolved[2].duration == 4
+    assert resolved[2].pitch == 60
+
+
+def test_the_fallbacks_hold_shifts_and_added_notes_that_are_all_new() -> None:
+    single = (Note(60, 0, 1),)
+
+    options = list(_candidates("A''", single, context(), Random(1)))
+
+    assert single not in options
+    assert sum(len(option) == 2 for option in options) >= 15  # an added note on each step
+    assert {option for option in options if len(option) == 1} >= {
+        (Note(62, 0, 1),),
+        (Note(59, 0, 1),),
+        (Note(64, 0, 1),),
+        (Note(57, 0, 1),),
+        (Note(65, 0, 1),),
+        (Note(55, 0, 1),),
+    }
+
+
+def test_the_fallbacks_leave_out_shifts_out_of_reach() -> None:
+    ctx = context()
+    lowest = (Note(ctx.reach[0], 0, 1),)
+
+    options = list(_candidates("A'", lowest, ctx, Random(1)))
+
+    assert all(note.pitch >= ctx.reach[0] for option in options for note in option)
+    assert {(ctx.reach[1],), (ctx.reach[2],), (ctx.reach[3],)} <= {
+        tuple(pitches(option)) for option in options
+    }
+
+
+def test_b_starts_with_a_new_ending() -> None:
+    first = next(_candidates("B", SECTION, context(), Random(1)))
+
+    assert list(first[:2]) == list(SECTION[:2])
+
+
+@pytest.mark.parametrize(
+    ("changes", "error", "message"),
+    [
+        ({"bars": 2}, ValueError, "a phrase must be 4 or 8 bars, not 2"),
+        ({"bars": 16}, ValueError, "a phrase must be 4 or 8 bars"),
+        ({"bars": 4.0}, TypeError, "bars must be an int"),
+        ({"form": "AAAB"}, TypeError, "form must be a Form"),
+        ({"key": "F# minor"}, TypeError, "key must be a Key"),
+        ({"seed": 1.5}, TypeError, "seed must be an int"),
+    ],
+)
+def test_bad_arguments_are_refused(
+    changes: dict[str, object], error: type[Exception], message: str
+) -> None:
+    arguments: dict[str, object] = {"key": F_SHARP_MINOR, "seed": 1} | changes
+    with pytest.raises(error, match=message):
+        generate_phrase(**arguments)  # type: ignore[arg-type]  # deliberately wrong types
