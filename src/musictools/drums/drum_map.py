@@ -88,6 +88,8 @@ def load_drum_map(path: str | PathLike[str]) -> DrumMap:
     for name, value in table.items():
         try:
             instrument = Instrument.named(name)
+            if instrument in notes:
+                raise ValueError(f"{instrument} is mapped twice ({name!r} repeats it)")
             notes[instrument] = _note(value, instrument)
         except (TypeError, ValueError) as error:
             raise type(error)(f"{source}: {error}") from None

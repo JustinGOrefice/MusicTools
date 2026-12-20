@@ -76,6 +76,8 @@ def test_load_a_custom_map(tmp_path: Path) -> None:
         ("kick = 36.5", TypeError, r"kit\.toml: kick: a note must be"),
         ("[kick]\nnote = 36", TypeError, r"kit\.toml: kick: a note must be"),
         ('snare = "Z9"', ValueError, r"kit\.toml: snare: 'Z9' is not a note name"),
+        ("kick = 36\nKick = 35", ValueError, r"kit\.toml: kick is mapped twice \('Kick'"),
+        ('hat = 42\n"hat " = 44', ValueError, r"kit\.toml: hat is mapped twice \('hat '"),
     ],
 )
 def test_bad_map_files_name_the_file_and_the_problem(
