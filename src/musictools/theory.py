@@ -26,9 +26,14 @@ TONICS = (
 """The tonics a key can have, spelled as they are accepted and shown."""
 
 
+def _check_int(value: int, what: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{what} must be an int, not {value!r}")
+    return value
+
+
 def _check_pitch(pitch: int) -> int:
-    if isinstance(pitch, bool) or not isinstance(pitch, int):
-        raise TypeError(f"a pitch must be an int MIDI note number, not {pitch!r}")
+    _check_int(pitch, "a pitch (a MIDI note number)")
     if not LOWEST_PITCH <= pitch <= HIGHEST_PITCH:
         raise ValueError(f"pitch must be from {LOWEST_PITCH} to {HIGHEST_PITCH}, not {pitch}")
     return pitch
@@ -53,6 +58,8 @@ def pitch_name(pitch: int, *, flats: bool = False) -> str:
 
 def parse_pitch(text: str) -> int:
     """The MIDI pitch of a name such as F#3, Bb2 or C-2. Middle C is C3."""
+    if not isinstance(text, str):
+        raise TypeError(f"a note name must be a str such as 'C3', not {text!r}")
     match = _PITCH_NAME.fullmatch(text.strip())
     if match is None:
         raise ValueError(f"{text!r} is not a note name like C3, F#2 or Bb-1")
@@ -142,6 +149,8 @@ class Key:
     @classmethod
     def parse(cls, text: str) -> Key:
         """Read a key such as "F# minor", "C phrygian" or "Bbm". Plain minor is natural."""
+        if not isinstance(text, str):
+            raise TypeError(f"a key must be a str such as 'F# minor', not {text!r}")
         match = _KEY_TEXT.fullmatch(text.strip())
         if match is None:
             raise ValueError(f"{text!r} is not a key like 'F# minor' or 'C phrygian'")
@@ -185,6 +194,8 @@ class Key:
         above, and negative degrees go below: in C major, degree 7 is the C an octave up
         and degree -1 is the B below.
         """
+        _check_int(degree, "degree")
+        _check_int(octave, "octave")
         octaves, index = divmod(degree, len(self.scale))
         root = (octave + _OCTAVE_OFFSET) * _OCTAVE + self.pitch_classes[0]
         pitch = root + octaves * _OCTAVE + self.scale.intervals[index]

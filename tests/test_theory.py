@@ -204,6 +204,13 @@ def test_bad_keys_list_the_valid_choices(text: str, message: str) -> None:
         Key.parse(text)
 
 
+def test_parsers_refuse_what_is_not_text() -> None:
+    with pytest.raises(TypeError, match="a note name must be a str"):
+        parse_pitch(60)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="a key must be a str"):
+        Key.parse(None)  # type: ignore[arg-type]
+
+
 def test_keys_refuse_wrong_types() -> None:
     with pytest.raises(TypeError, match="tonic must be a str"):
         Key(0, MAJOR)  # type: ignore[arg-type]
@@ -244,6 +251,21 @@ def test_degrees_map_to_pitches_across_octaves(
 @pytest.mark.parametrize(("degree", "octave"), [(5, 8), (-1, -2), (0, 9), (100, 3)])
 def test_degrees_beyond_the_midi_range_are_refused(degree: int, octave: int) -> None:
     with pytest.raises(ValueError, match="outside the MIDI range"):
+        Key.parse("C major").pitch(degree, octave)
+
+
+@pytest.mark.parametrize(
+    ("degree", "octave", "message"),
+    [
+        (0, 3.5, "octave must be an int"),
+        (0.0, 3, "degree must be an int"),
+        (True, 3, "degree must be an int"),
+        (0, False, "octave must be an int"),
+        (1.5, 3, "degree must be an int"),
+    ],
+)
+def test_degrees_and_octaves_must_be_ints(degree: int, octave: int, message: str) -> None:
+    with pytest.raises(TypeError, match=message):
         Key.parse("C major").pitch(degree, octave)
 
 
