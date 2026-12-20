@@ -25,7 +25,10 @@ def read_back(clip: Clip) -> mido.MidiFile:
 
 
 def notes_in(midi: mido.MidiFile) -> list[tuple[int, int, int, int]]:
-    """Every note as (pitch, on tick, off tick, velocity); fails on a hanging note."""
+    """Every note as (pitch, on tick, off tick, velocity); fails on a hanging note.
+
+    The one note-off allowed without a note is the end marker, at the clip's last tick.
+    """
     tick = 0
     sounding: dict[int, tuple[int, int]] = {}
     notes = []
@@ -35,10 +38,25 @@ def notes_in(midi: mido.MidiFile) -> list[tuple[int, int, int, int]]:
             assert msg.note not in sounding, f"pitch {msg.note} started again while sounding"
             sounding[msg.note] = (tick, msg.velocity)
         elif msg.type in {"note_on", "note_off"}:
-            on, velocity = sounding.pop(msg.note)
-            notes.append((msg.note, on, tick, velocity))
+            if msg.note in sounding:
+                on, velocity = sounding.pop(msg.note)
+                notes.append((msg.note, on, tick, velocity))
+            else:
+                assert end_marker(midi) == msg, f"unpaired note-off at tick {tick}: {msg}"
     assert not sounding, f"notes left hanging: {sounding}"
     return sorted(notes)
+
+
+def end_marker(midi: mido.MidiFile) -> mido.Message | None:
+    """The lone note-off that marks the end of a clip for Ableton Live, if there is one."""
+    events = [msg for msg in midi.tracks[0] if msg.type != "end_of_track"]
+    last = events[-1] if events else None
+    paired = sum(1 for m in events if m.type == "note_on" and m.velocity > 0)
+    offs = sum(1 for m in events if m.type == "note_off")
+    if last is None or last.type != "note_off" or offs == paired:
+        return None
+    assert midi.tracks[0][-1].time == 0, "the end marker must sit at the end of the clip"
+    return last
 
 
 def meta(midi: mido.MidiFile, kind: str) -> list[mido.MetaMessage]:
@@ -98,6 +116,24 @@ def test_a_clip_that_ends_in_a_rest_keeps_its_full_length() -> None:
 
     assert total_ticks(midi) == 16 * TICKS_PER_BEAT
     assert midi.tracks[0][-1].type == "end_of_track"
+    assert notes_in(midi) == [(36, 0, 480, 100)]
+
+
+def test_a_clip_that_ends_in_a_rest_ends_with_a_silent_note_off_for_live() -> None:
+    # Live sizes an imported clip by its last note event and ignores the end of track.
+    clip = Clip([Note(38, 0, 1), Note(36, 1, 1)], 8, channel=DRUM_CHANNEL)
+    marker = end_marker(read_back(clip))
+
+    assert marker is not None
+    assert (marker.note, marker.velocity, marker.channel) == (36, 0, DRUM_CHANNEL - 1)
+    assert bytes([0x89, 36, 0, 0x00, 0xFF, 0x2F, 0x00]) in midi_bytes(clip)
+
+
+def test_no_end_marker_when_a_note_already_ends_at_the_end() -> None:
+    midi = read_back(Clip([Note(36, 0, 1), Note(38, 3, 1)], 4))
+
+    assert end_marker(midi) is None
+    assert notes_in(midi) == [(36, 0, 480, 100), (38, 1440, 1920, 100)]
 
 
 def test_a_note_running_past_the_end_is_cut_at_the_end() -> None:
@@ -177,6 +213,9 @@ def test_an_empty_clip_is_a_silent_clip_of_its_length() -> None:
 
     assert notes_in(midi) == []
     assert total_ticks(midi) == 8 * TICKS_PER_BEAT
+    marker = end_marker(midi)
+    assert marker is not None
+    assert (marker.note, marker.velocity) == (60, 0)
 
 
 def test_write_midi_writes_the_encoded_file(tmp_path: Path) -> None:

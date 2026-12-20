@@ -110,7 +110,8 @@ class Clip:
     """A loop of notes, ready to write as a MIDI file.
 
     `length` is the clip's full length in beats, and the file ends there even if the last
-    notes end earlier, so a pattern that ends in a rest keeps its length. Every note must
+    notes end earlier, so a pattern that ends in a rest keeps its length. (Ableton Live
+    ignores the file's end marker, so a silent note-off marks the end too.) Every note must
     start inside the clip; a note that runs past the end is cut short at it. `channel`
     counts from 1, and drum clips use `DRUM_CHANNEL`. Without a `tempo` or a
     `time_signature`, the file carries none and the DAW uses its own.
@@ -195,10 +196,19 @@ def _events(clip: Clip) -> Iterator[tuple[int, int, int, bytes]]:
         microseconds = round(60_000_000 / clip.tempo)
         yield 0, _META, 2, b"\xff\x51\x03" + microseconds.to_bytes(3, "big")
     channel = clip.channel - 1
-    for pitch, on, off, velocity in _note_spans(clip):
+    end = _tick(clip.length)
+    spans = _note_spans(clip)
+    for pitch, on, off, velocity in spans:
         yield on, _NOTE_ON, pitch, bytes([0x90 | channel, pitch, velocity])
         yield off, _NOTE_OFF, pitch, bytes([0x80 | channel, pitch, 64])
-    yield _tick(clip.length), _END_OF_TRACK, 0, b"\xff\x2f\x00"
+    # Ableton Live ignores the end-of-track event and sizes an imported clip by its last
+    # note event, so a clip ending in a rest would come in short. A lone note-off at the
+    # end, on a pitch the clip uses, is silent everywhere and makes Live keep the length.
+    last = max(spans, key=lambda span: span[2], default=None)
+    if last is None or last[2] < end:
+        pitch = 60 if last is None else last[0]
+        yield end, _NOTE_OFF, pitch, bytes([0x80 | channel, pitch, 0])
+    yield end, _END_OF_TRACK, 0, b"\xff\x2f\x00"
 
 
 def _vlq(value: int) -> bytes:
