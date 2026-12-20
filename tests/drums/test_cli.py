@@ -1,3 +1,4 @@
+import os
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -377,12 +378,22 @@ def test_generate_does_not_replace_a_file_without_force(
     assert (here / "beat.mid").read_bytes() == played("lofi-sleepy", 1)
 
 
-def test_generate_into_a_folder(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("out", ["beats", "beats/", f"beats{os.sep}"])
+def test_generate_into_a_folder(here: Path, capsys: pytest.CaptureFixture[str], out: str) -> None:
     (here / "beats").mkdir()
-    drums("generate", "--preset", "lofi-sleepy", "--seed", "8", "--out", "beats")
+    drums("generate", "--preset", "lofi-sleepy", "--seed", "8", "--out", out)
 
     assert (here / "beats" / "lofi-sleepy-8.mid").read_bytes() == played("lofi-sleepy", 8)
     assert capsys.readouterr().out.startswith(f"Wrote {Path('beats', 'lofi-sleepy-8.mid')}\n")
+
+
+@pytest.mark.parametrize("out", ["beats/", f"beats{os.sep}"])
+def test_generate_refuses_a_folder_that_is_not_there(
+    here: Path, capsys: pytest.CaptureFixture[str], out: str
+) -> None:
+    assert drums("generate", "--style", "drill", "--out", out) == 1
+    assert capsys.readouterr().err == f"musictools: error: cannot write to {out}: no such folder\n"
+    assert not list(here.iterdir())
 
 
 @pytest.mark.parametrize("out", ["no-such-folder/beat.mid", "file.txt/beat.mid"])

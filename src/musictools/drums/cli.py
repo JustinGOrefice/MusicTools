@@ -2,6 +2,7 @@
 
 import argparse
 import math
+import os
 import secrets
 import sys
 from collections.abc import Callable
@@ -104,12 +105,23 @@ def _show(args: argparse.Namespace) -> int:
     return 0
 
 
-def _target(out: Path | None, preset: Preset, seed: int) -> Path:
-    """Where the file goes: `--out` as given, or PRESET-SEED.mid here or in `--out`'s folder."""
+_SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
+
+
+def _target(out: str | None, preset: Preset, seed: int) -> Path:
+    """Where the file goes: `--out` as given, or PRESET-SEED.mid here or in `--out`'s folder.
+
+    `--out` names a folder if one is there, or if it ends in a separator, like `beats/`.
+    """
     named = f"{preset.name}-{seed}.mid"
     if out is None:
         return Path(named)
-    return out / named if out.is_dir() else out
+    path = Path(out)  # Path drops a trailing separator, so check the text for one first
+    if path.is_dir():
+        return path / named
+    if out.endswith(_SEPARATORS):
+        raise _CommandError(f"cannot write to {out}: no such folder")
+    return path
 
 
 def _split(pattern: DrumPattern) -> dict[str, list[Instrument]]:
@@ -276,7 +288,6 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--out",
-        type=Path,
         help="file or folder to write to (default: PRESET-SEED.mid in this folder)",
     )
     parser.add_argument(
