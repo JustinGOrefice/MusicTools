@@ -135,6 +135,7 @@ is missing, `generate` names it and writes nothing.
 uv run musictools melody scales                 # the scales, and the styles that use each
 uv run musictools melody generate --key "F# minor" --style trap
 uv run musictools melody generate --key F# --style drill --bars 8 --seed 7
+uv run musictools melody generate --key "F# minor" --style trap --chords "i VI III VII"
 uv run musictools melody generate --key "C phrygian" --count 5 --out ideas/
 ```
 
@@ -148,13 +149,14 @@ The seed decides every random choice, so the same seed and options always give t
 file. Without `--seed`, a new seed is chosen and printed. The file is named after the key,
 style and seed, like `F#-minor-trap-7.mid`, and so is the track inside it, even with
 `--out`. The name is enough to make the melody again: `--key "F# minor" --style trap
---seed 7`, with the same `--bars`, `--octave` and `--density`. That holds even when the
-style chose the scale from a tonic alone.
+--seed 7`, with the same `--bars`, `--octave`, `--density` and `--chords`. That holds
+even when the style chose the scale from a tonic alone.
 
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
 | `--style STYLE` | none | `boom-bap`, `trap`, `drill` or `lofi`: the register, rhythm, forms and feel |
+| `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
 | `--octave N` | the style's | Where the range starts: the tonic in this octave, -2 to 8, numbered as in Live, where middle C is C3. Variations can go up to an octave past the range. |
@@ -226,6 +228,45 @@ A key is a tonic and one of these scales, in any case, with dashes or spaces:
 though not Cb, E#, Fb or B#. Minor is natural minor, and `min`, `aeolian` and `natural minor` mean it too, as
 `maj` and `ionian` mean major. Straight after the tonic, `m` means minor and `M` major, as
 in `Bbm` and `CM`.
+
+### Following chords
+
+```
+$ uv run musictools melody generate --key "F# minor" --style trap --chords "i VI III VII" --seed 1
+Wrote F#-minor-trap-1.mid: F# minor over F#m D A E, form AAAB, seed 1
+trap melody: 4 bars at 145 BPM
+```
+
+`--chords` gives the melody a progression to follow, one chord a bar. A note sounding on
+beat 1 or 3 of a bar is one of that bar's chord, and the notes between use the rest of
+the scale. A note held from one chord into the next takes a note they share, if they
+share one. The melody ends on the root or fifth of the last bar's chord, instead of the
+key's tonic or fifth. A progression shorter than the melody starts again: `"i iv"` over
+4 bars plays i, iv, i, iv, and `"i VI III"` plays i, VI, III, i. For more than 4 chords,
+use `--bars 8`.
+
+Write the chords apart by spaces, commas, bars or dashes, as Roman numerals, chord names
+or a mix of the two:
+
+- **Numerals** name chords on the degrees of the key. Upper case is a major chord and
+  lower case minor, as in `i VI III VII`. After the numeral, `°` (or `o`) makes it
+  diminished, `+` augmented, `7` a seventh (dominant after upper case, minor after lower
+  case), and `maj7`, `ø7`, `°7`, `sus2` and `sus4` the rest. A `b` or `#` in front moves
+  the root a semitone, as in `bII` or `#vii°7`.
+- **Chord names** are a root, then nothing for major, or `m`, `7`, `maj7`, `m7`, `dim`,
+  `dim7`, `m7b5`, `aug`, `sus2` or `sus4`: `F#m D A E`, `Cm7 Fm7 Bb7`.
+
+Numerals count up the major scale in a major key and the natural minor scale in a minor
+one, whatever the key's scale: `VI` is D in F# minor, harmonic minor and Phrygian alike.
+In a minor key, `bIII`, `bVI` and `bVII` are the same as `III`, `VI` and `VII`, so
+`i bVI bIII bVII` works too. With a tonic alone, numerals are read in the scale the seed
+picks: `--key F# --style lofi --chords "i VI III VII"` has D under Dorian, but D# under
+major. Give the whole key, such as `"F# minor"`, to fix the chords.
+
+The melody stays in its key, so over a chord with notes outside it, such as E7 in A
+minor, it plays the chord's notes that the key has. A chord with none of them, like Bb
+in F# minor pentatonic, is refused. The notes between beats 1 and 3 can clash with a
+chord from outside the key.
 
 ### Importing melodies into Ableton Live
 

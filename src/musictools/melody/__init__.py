@@ -1,5 +1,13 @@
 """Melodies for hip hop beats: motifs in a key, built into phrases in a style's manner."""
 
+from musictools.melody.harmony import (
+    chord_homes,
+    chord_tones,
+    chords_by_bar,
+    fit_to_chords,
+    progression_in_key,
+    strong_beats,
+)
 from musictools.melody.motif import generate_motif
 from musictools.melody.phrase import PHRASE_BARS, Form, generate_phrase, home_pitch_classes
 from musictools.melody.pitch import chord_pitch_classes, stable_pitch_classes, walk
@@ -16,13 +24,19 @@ __all__ = [
     "Melody",
     "MelodyStyle",
     "MotifSettings",
+    "chord_homes",
     "chord_pitch_classes",
+    "chord_tones",
+    "chords_by_bar",
+    "fit_to_chords",
     "generate_melody",
     "generate_motif",
     "generate_phrase",
     "home_pitch_classes",
     "note_lengths",
     "onsets",
+    "progression_in_key",
     "stable_pitch_classes",
+    "strong_beats",
     "walk",
 ]

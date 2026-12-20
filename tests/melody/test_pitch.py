@@ -189,3 +189,44 @@ def test_a_walk_can_carry_on_from_a_note() -> None:
 def test_a_walk_carries_on_only_from_a_note_in_its_range(after: int) -> None:
     with pytest.raises(ValueError, match="carry on from a note of F# minor from 66 to 78"):
         walk(Random(1), F_SHARP_MINOR, SIXTEENTHS, MotifSettings(), after=after)
+
+
+# Following chords
+
+D_MAJOR = frozenset({2, 6, 9})  # VI of F# minor
+A_MAJOR = frozenset({9, 1, 4})  # III
+D_THEN_A = [D_MAJOR] * 16 + [A_MAJOR] * 16  # a bar of each, under SIXTEENTHS
+
+
+def chord_share(*, strong: bool) -> float:
+    notes = [
+        pitch % 12 in chord
+        for seed in SEEDS
+        for start, pitch, chord in zip(
+            SIXTEENTHS,
+            walk(Random(seed), F_SHARP_MINOR, SIXTEENTHS, MotifSettings(), harmony=D_THEN_A),
+            D_THEN_A,
+            strict=True,
+        )
+        if is_strong_beat(start) == strong
+    ]
+    return sum(notes) / len(notes)
+
+
+def test_with_harmony_beats_1_and_3_favour_the_chords_notes() -> None:
+    assert chord_share(strong=True) > chord_share(strong=False) + 0.15
+
+
+def test_with_harmony_an_arpeggio_moves_between_the_notes_of_each_chord() -> None:
+    settings = MotifSettings(leaps=0, repeats=0, arpeggio=1)
+    for seed in SEEDS:
+        path = walk(Random(seed), F_SHARP_MINOR, SIXTEENTHS, settings, harmony=D_THEN_A)
+        after_the_first = list(zip(path, D_THEN_A, strict=True))[1:]
+
+        assert all(pitch % 12 in chord for pitch, chord in after_the_first)
+
+
+@pytest.mark.parametrize("chords", [0, 31, 33])
+def test_harmony_needs_a_chord_for_each_start(chords: int) -> None:
+    with pytest.raises(ValueError, match="harmony needs a chord for each of 32 starts"):
+        walk(Random(1), F_SHARP_MINOR, SIXTEENTHS, MotifSettings(), harmony=[D_MAJOR] * chords)

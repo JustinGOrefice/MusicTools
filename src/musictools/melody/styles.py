@@ -6,13 +6,14 @@ the default motif settings and is played straight.
 """
 
 import random
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
 from musictools.drums.feel import STYLE_FEELS
 from musictools.drums.presets import Style
 from musictools.feel import humanize_notes, swing_notes
+from musictools.melody.harmony import chords_by_bar, progression_in_key
 from musictools.melody.motif import check_key
 from musictools.melody.phrase import PHRASE_BARS, Form, build_phrase
 from musictools.melody.rhythm import BEATS_PER_BAR, Grid
@@ -26,7 +27,9 @@ from musictools.theory import (
     NATURAL_MINOR,
     PHRYGIAN,
     SCALES,
+    Chord,
     Key,
+    Numeral,
     Scale,
 )
 
@@ -106,11 +109,13 @@ _PLAIN = MelodyStyle(scales=SCALES, motif=MotifSettings(), forms=tuple(Form))
 
 @dataclass(frozen=True, slots=True)
 class Melody:
-    """A generated melody, with the key and form it was made in."""
+    """A generated melody, with the key and form it was made in, and the chords it
+    follows, if it was given any."""
 
     clip: Clip
     key: Key
     form: Form
+    chords: tuple[Chord, ...] = ()
 
 
 def _one_at_a_time(notes: Iterable[Note], length: Fraction) -> list[Note]:
@@ -134,13 +139,14 @@ def _check_style(style: Style | None, key: Key | str, settings: MotifSettings | 
         raise TypeError(f"settings must be MotifSettings or None, not {settings!r}")
 
 
-def generate_melody(
+def generate_melody(  # noqa: PLR0913  (each is a separate option, all but three keywords)
     style: Style | None,
     key: Key | str,
     seed: int,
     *,
     bars: int = 4,
     settings: MotifSettings | None = None,
+    chords: str | Sequence[Chord | Numeral] | None = None,
 ) -> Melody:
     """A melody in a style: a 4 or 8 bar phrase played with the style's feel.
 
@@ -154,6 +160,10 @@ def generate_melody(
     `settings` replaces the style's motif settings, keeping its scales, forms and feel.
     With no style, the melody has the default motif settings and any form, and is
     played straight; `key` then needs its scale.
+
+    `chords` is a progression to follow, a chord a bar, such as "i VI III VII" or
+    "F#m D A E". Numerals are read in the melody's key, once the seed has chosen its
+    scale (see `musictools.melody.harmony`). Without chords, nothing changes.
     """
     _check_style(style, key, settings)
     check_int(seed, "seed")
@@ -165,8 +175,11 @@ def generate_melody(
     if isinstance(key, str):
         key = Key(key, scale)
     check_key(key)
+    progression = () if chords is None else progression_in_key(chords, key)
+    by_bar = chords_by_bar(progression, bars) if progression else None
     form = rng.choice(preset.forms)
-    phrase = build_phrase(rng, key, form, bars, preset.motif if settings is None else settings)
+    motif = preset.motif if settings is None else settings
+    phrase = build_phrase(rng, key, form, bars, motif, chords=by_bar)
     notes = list(phrase.notes)
     if style is not None:
         feel = STYLE_FEELS[style]
@@ -177,4 +190,4 @@ def generate_melody(
         phrase.length,
         time_signature=(BEATS_PER_BAR, 4),
     )
-    return Melody(clip, key, form)
+    return Melody(clip, key, form, progression)

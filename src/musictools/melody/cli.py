@@ -23,7 +23,7 @@ from musictools.melody.phrase import PHRASE_BARS
 from musictools.melody.settings import MotifSettings
 from musictools.melody.styles import MELODY_STYLES, Melody, generate_melody
 from musictools.midi import Clip, midi_bytes
-from musictools.theory import SCALES, Key, parse_tonic
+from musictools.theory import SCALES, Chord, Key, Numeral, parse_progression, parse_tonic
 
 DEFAULT_BARS = 4
 MAX_COUNT = 100
@@ -39,6 +39,15 @@ def _key(text: str) -> Key | str:
         return parse_tonic(text)
     try:
         return Key.parse(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def _chords(text: str) -> tuple[Chord | Numeral, ...]:
+    """A progression, as numerals or chord names: which chords numerals name waits for
+    the key, which a tonic alone leaves to the seed."""
+    try:
+        return parse_progression(text)
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from None
 
@@ -109,8 +118,10 @@ def _melodies(args: argparse.Namespace, first: int) -> list[tuple[str, Melody, i
     made = []
     for seed in range(first, first + args.count):
         try:
-            melody = generate_melody(style, args.key, seed, bars=args.bars, settings=settings)
-        except ValueError as error:  # an octave too high or low for the key
+            melody = generate_melody(
+                style, args.key, seed, bars=args.bars, settings=settings, chords=args.chords
+            )
+        except ValueError as error:  # an octave outside MIDI, or chords that do not fit
             raise CommandError(str(error)) from None
         made.append((_name(melody, style, seed), melody, seed))
     return made
@@ -160,7 +171,8 @@ def _generate(args: argparse.Namespace) -> int:
     except CommandError as failure:
         return report(failure)
     for path, (_, melody, seed) in zip(targets, made, strict=True):
-        print(f"Wrote {path}: {melody.key}, form {melody.form}, seed {seed}")
+        chords = f" over {' '.join(map(str, melody.chords))}" if melody.chords else ""
+        print(f"Wrote {path}: {melody.key}{chords}, form {melody.form}, seed {seed}")
     print(_summary(args, first, tempo))
     return 0
 
@@ -196,6 +208,15 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
         "--style",
         type=style_named,
         help=f"{STYLE_NAMES}; sets the register, rhythm and feel (default: none, played straight)",
+    )
+    parser.add_argument(
+        "--chords",
+        type=_chords,
+        metavar="PROGRESSION",
+        help=(
+            'chords to follow, one a bar, as numerals in the key, such as "i VI III VII", '
+            'or as names, such as "F#m D A E"'
+        ),
     )
     parser.add_argument(
         "--bars",

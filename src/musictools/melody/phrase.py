@@ -3,21 +3,32 @@
 A phrase has four sections, each as long as its motif: a 4-bar phrase is built from a
 one-bar motif and an 8-bar phrase from a two-bar one. Its form names what each section
 plays. The last section ends on the tonic or the fifth, so the loop comes round cleanly.
+
+Over a chord progression, a section is shaped for the chords where it first plays, and
+wherever it plays, its notes on beats 1 and 3 are fitted to the chords there. The phrase
+then ends on the last chord's root or fifth.
 """
 
 import random
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from fractions import Fraction
 
+from musictools.melody.harmony import (
+    chord_homes,
+    chord_tones,
+    chords_by_bar,
+    fit_to_chords,
+    progression_in_key,
+)
 from musictools.melody.motif import beat_velocity, check_key, motif_notes
 from musictools.melody.pitch import walk
 from musictools.melody.rhythm import BEATS_PER_BAR, note_lengths, onsets
 from musictools.melody.settings import MotifSettings, check_int
 from musictools.midi import Clip, Note
-from musictools.theory import HIGHEST_PITCH, LOWEST_PITCH, Key
+from musictools.theory import HIGHEST_PITCH, LOWEST_PITCH, Chord, Key, Numeral
 
 type Section = tuple[Note, ...]
 """The notes of one section, in time order, timed from the section's start."""
@@ -61,6 +72,16 @@ class _Context:
     settings: MotifSettings
     reach: tuple[int, ...]  # the notes of the key a variation may use, lowest first
     length: Fraction  # of one section, in beats
+    homes: frozenset[int]  # the pitch classes the phrase can end on
+    tones: tuple[frozenset[int], ...] | None  # each bar's chord tones, if there are chords
+
+    def harmony(self, position: int) -> Callable[[Fraction], frozenset[int]] | None:
+        """The chord tones at a time in the section at `position`, if there are chords."""
+        tones = self.tones
+        if tones is None:
+            return None
+        first = position * self.settings.bars
+        return lambda start: tones[first + int(start // BEATS_PER_BAR)]
 
 
 def _with_pitch(note: Note, pitch: int) -> Note:
@@ -140,11 +161,12 @@ def _add(section: Section, ctx: _Context, rng: random.Random) -> Section | None:
     return _add_at(section, ctx, rng, rng.choice(free))
 
 
-def _new_ending(section: Section, ctx: _Context, rng: random.Random) -> Section:
+def _new_ending(section: Section, ctx: _Context, rng: random.Random, position: int) -> Section:
     """The section's first half, then a new second half that carries on from it.
 
-    The new half has the motif's settings, and at least one note. A note held across
-    the middle is cut short there.
+    The new half has the motif's settings, and at least one note, and follows the chords
+    of the section at `position`, if there are any. A note held across the middle is cut
+    short there.
     """
     half = ctx.length / 2
     kept = [note if note.end <= half else _cut(note, half) for note in section if note.start < half]
@@ -152,7 +174,10 @@ def _new_ending(section: Section, ctx: _Context, rng: random.Random) -> Section:
     starts = [t for t in onsets(rng, s.bars, s.grid, s.density, s.syncopation) if t >= half]
     starts = starts or [half]
     lengths = note_lengths(rng, starts, ctx.length, s.grid, s.staccato)
-    pitches = walk(rng, ctx.key, starts, s, after=kept[-1].pitch if kept else None)
+    harmony = ctx.harmony(position)
+    chords = None if harmony is None else [harmony(start) for start in starts]
+    after = kept[-1].pitch if kept else None
+    pitches = walk(rng, ctx.key, starts, s, after=after, harmony=chords)
     new = [
         Note(pitch, start, length, beat_velocity(rng, start))
         for pitch, start, length in zip(pitches, starts, lengths, strict=True)
@@ -170,19 +195,19 @@ def home_pitch_classes(key: Key) -> frozenset[int]:
 
 
 def _resolve(section: Section, ctx: _Context, rng: random.Random) -> Section:
-    """The section with its last note moved to the nearest tonic or fifth (the lower if
-    two are as near). If no note starts in the section's last bar, a note is added on
-    its first beat to do it, cutting short any note held into the bar."""
+    """The section with its last note moved to the nearest tonic or fifth, or over chords
+    the last chord's root or fifth (the lower if two are as near). If no note starts in
+    the section's last bar, a note is added on its first beat to do it, cutting short any
+    note held into the bar."""
     notes = list(section)
     last_bar = ctx.length - BEATS_PER_BAR
     if notes[-1].start < last_bar:
         if notes[-1].end > last_bar:
             notes[-1] = _cut(notes[-1], last_bar)
         notes.append(Note(notes[-1].pitch, last_bar, BEATS_PER_BAR, beat_velocity(rng, last_bar)))
-    homes = home_pitch_classes(ctx.key)
     last = notes[-1]
     home = min(
-        (pitch for pitch in ctx.reach if pitch % _OCTAVE in homes),
+        (pitch for pitch in ctx.reach if pitch % _OCTAVE in ctx.homes),
         key=lambda pitch: (abs(pitch - last.pitch), pitch),
     )
     notes[-1] = _with_pitch(last, home)
@@ -197,16 +222,19 @@ _VARIATIONS: tuple[Callable[[Section, _Context, random.Random], Section | None],
 )
 
 
-def _candidates(label: str, motif: Section, ctx: _Context, rng: random.Random) -> Iterator[Section]:
+def _candidates(
+    label: str, motif: Section, ctx: _Context, rng: random.Random, position: int
+) -> Iterator[Section]:
     """What a section labelled B, A' or A'' could play, the one to try first first.
 
-    B tries a new ending; then every label tries the light variations in a random order.
+    B tries a new ending, for where it first plays, at `position`; then every label tries
+    the light variations in a random order.
     If those all come out the same as a section already made, the fallbacks after them
     always hold something new: each shift up to 3 scale notes is a different section, and
     so is a note added at each free step.
     """
     if label.startswith("B"):
-        yield _new_ending(motif, ctx, rng)
+        yield _new_ending(motif, ctx, rng, position)
     for vary in rng.sample(_VARIATIONS, len(_VARIATIONS)):
         varied = vary(motif, ctx, rng)
         if varied is not None:
@@ -219,8 +247,14 @@ def _candidates(label: str, motif: Section, ctx: _Context, rng: random.Random) -
         yield _add_at(motif, ctx, rng, start)
 
 
-def build_phrase(
-    rng: random.Random, key: Key, form: Form, bars: int, settings: MotifSettings
+def build_phrase(  # noqa: PLR0913  (chords are an optional extra)
+    rng: random.Random,
+    key: Key,
+    form: Form,
+    bars: int,
+    settings: MotifSettings,
+    *,
+    chords: Sequence[Chord] | None = None,
 ) -> Clip:
     """A phrase of `bars` (4 or 8) in `form`, drawing every random choice from `rng`.
 
@@ -228,7 +262,14 @@ def build_phrase(
     phrase's. Each label of the form is made once, and plays the same wherever it comes;
     a label is never the same as one made before it. The form's last label ends on the
     tonic or fifth.
+
+    With `chords`, one for each bar, each label is made for the chords where it first
+    plays, and wherever it plays, its notes on beats 1 and 3 are fitted to the chords
+    there (see `musictools.melody.harmony.fit_to_chords`). It ends on the last chord's
+    root or fifth.
     """
+    if chords is not None and len(chords) != bars:
+        raise ValueError(f"a phrase of {bars} bars needs a chord for each, not {len(chords)}")
     section_bars = bars // SECTIONS
     settings = replace(settings, bars=section_bars)
     low, high = settings.pitch_range(key)
@@ -236,14 +277,21 @@ def build_phrase(
         max(LOWEST_PITCH, low - VARIATION_ROOM), min(HIGHEST_PITCH, high + VARIATION_ROOM)
     )
     length = Fraction(section_bars * BEATS_PER_BAR)
-    ctx = _Context(key, settings, tuple(reach), length)
-    motif = tuple(motif_notes(rng, key, settings))
+    if chords is None:
+        homes, tones = home_pitch_classes(key), None
+    else:
+        homes, tones = chord_homes(chords[-1], key), tuple(chord_tones(c, key) for c in chords)
+    ctx = _Context(key, settings, tuple(reach), length, homes, tones)
+    motif = tuple(motif_notes(rng, key, settings, ctx.harmony(0)))
     final = form.sections[-1]
     made: dict[str, Section] = {}
-    for label in form.sections:
+    for position, label in enumerate(form.sections):
         if label in made:
             continue
-        options = iter([motif]) if label == "A" else _candidates(label, motif, ctx, rng)
+        if label == "A":
+            options: Iterator[Section] = iter([motif])
+        else:
+            options = _candidates(label, motif, ctx, rng, position)
         if label == final:
             options = (_resolve(option, ctx, rng) for option in options)
         made[label] = next(option for option in options if option not in made.values())
@@ -252,22 +300,28 @@ def build_phrase(
         for index, label in enumerate(form.sections)
         for note in made[label]
     ]
+    if tones is not None:
+        notes = fit_to_chords(notes, tones, reach)
     return Clip(notes, bars * BEATS_PER_BAR, time_signature=(BEATS_PER_BAR, 4))
 
 
-def generate_phrase(
+def generate_phrase(  # noqa: PLR0913  (each is a separate option, all but two keywords)
     key: Key,
     seed: int,
     *,
     bars: int = 4,
     form: Form = Form.AAAB,
     settings: MotifSettings | None = None,
+    chords: str | Sequence[Chord | Numeral] | None = None,
 ) -> Clip:
     """A 4 or 8 bar phrase in `key`, one note at a time, as a clip in 4/4.
 
     It repeats a motif in `form`, and its last bar comes to rest on the tonic or fifth.
     The seed decides every random choice, so the same key, seed, form and settings
     always give the same phrase. See `build_phrase`.
+
+    `chords` is a progression for the phrase to follow, a chord a bar, such as
+    "i VI III VII" or "F#m D A E" (see `musictools.melody.harmony`).
     """
     check_key(key)
     check_int(seed, "seed")
@@ -277,4 +331,5 @@ def generate_phrase(
         raise TypeError(f"form must be a Form, such as Form.AAAB, not {form!r}")
     if settings is None:
         settings = MotifSettings()
-    return build_phrase(random.Random(seed), key, form, bars, settings)
+    by_bar = None if chords is None else chords_by_bar(progression_in_key(chords, key), bars)
+    return build_phrase(random.Random(seed), key, form, bars, settings, chords=by_bar)

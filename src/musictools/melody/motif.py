@@ -1,6 +1,7 @@
 """Motifs: the short idea, a bar or two long, that a melody is built from."""
 
 import random
+from collections.abc import Callable
 from fractions import Fraction
 
 from musictools.feel import vary_velocity
@@ -37,12 +38,22 @@ def check_key(key: Key) -> Key:
     return key
 
 
-def motif_notes(rng: random.Random, key: Key, settings: MotifSettings) -> list[Note]:
-    """A motif's notes, in time order, drawing every random choice from `rng`."""
+def motif_notes(
+    rng: random.Random,
+    key: Key,
+    settings: MotifSettings,
+    harmony: Callable[[Fraction], frozenset[int]] | None = None,
+) -> list[Note]:
+    """A motif's notes, in time order, drawing every random choice from `rng`.
+
+    `harmony` gives the pitch classes of the chord at a time in the motif, for the walk
+    to follow (see `musictools.melody.pitch.walk`).
+    """
     length = Fraction(settings.bars * BEATS_PER_BAR)
     starts = onsets(rng, settings.bars, settings.grid, settings.density, settings.syncopation)
     lengths = note_lengths(rng, starts, length, settings.grid, settings.staccato)
-    pitches = walk(rng, key, starts, settings)
+    chords = None if harmony is None else [harmony(start) for start in starts]
+    pitches = walk(rng, key, starts, settings, harmony=chords)
     return [
         Note(pitch, start, duration, beat_velocity(rng, start))
         for pitch, start, duration in zip(pitches, starts, lengths, strict=True)

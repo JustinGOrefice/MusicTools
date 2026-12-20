@@ -26,9 +26,10 @@ from musictools.melody.phrase import (
     _octave,
     _resolve,
     _shift,
+    build_phrase,
 )
 from musictools.midi import Clip, Note, midi_bytes
-from musictools.theory import SCALES, Key
+from musictools.theory import SCALES, Chord, Key, parse_progression
 
 F = Fraction
 SEEDS = range(100)
@@ -68,7 +69,8 @@ def context(key: Key = C_MAJOR, settings: MotifSettings | None = None) -> _Conte
     """The context a one-bar section in C major is varied in: C2 to C5 by default."""
     settings = settings or MotifSettings()
     low, high = reach(key, settings)
-    return _Context(key, settings, tuple(key.pitches(low, high)), F(4))
+    pitches = tuple(key.pitches(low, high))
+    return _Context(key, settings, pitches, F(4), home_pitch_classes(key), None)
 
 
 def test_forms_name_their_four_sections() -> None:
@@ -201,7 +203,7 @@ def test_an_octave_moves_every_note_twelve_semitones_either_way() -> None:
 
 
 def test_an_octave_stays_in_reach() -> None:
-    narrow = _Context(C_MAJOR, MotifSettings(), tuple(C_MAJOR.pitches(48, 79)), F(4))
+    narrow = replace(context(), reach=tuple(C_MAJOR.pitches(48, 79)))
     high = (Note(72, 0, 1), Note(76, 1, 1))
 
     assert pitches(_octave(high, narrow, Random(1)) or ()) == [60, 64]
@@ -253,7 +255,7 @@ def test_an_added_note_needs_a_free_step() -> None:
 
 def test_a_new_ending_keeps_the_first_half_and_replaces_the_second() -> None:
     for seed in SEEDS:
-        ended = _new_ending(SECTION, context(), Random(seed))
+        ended = _new_ending(SECTION, context(), Random(seed), 3)
         first = [note for note in ended if note.start < 2]
         second = [note for note in ended if note.start >= 2]
 
@@ -267,7 +269,7 @@ def test_a_new_ending_keeps_the_first_half_and_replaces_the_second() -> None:
 def test_a_new_ending_cuts_a_note_held_across_the_middle() -> None:
     held = (Note(60, 1, 2), Note(62, 3, 1))
 
-    ended = _new_ending(held, context(), Random(1))
+    ended = _new_ending(held, context(), Random(1), 3)
 
     assert ended[0] == Note(60, 1, 1, held[0].velocity)
 
@@ -275,7 +277,7 @@ def test_a_new_ending_cuts_a_note_held_across_the_middle() -> None:
 def test_a_new_ending_after_a_silent_first_half_starts_anywhere() -> None:
     late = (Note(67, 3, 1),)
 
-    assert _new_ending(late, context(), Random(1))
+    assert _new_ending(late, context(), Random(1), 3)
 
 
 def test_resolving_moves_the_last_note_to_the_nearest_tonic_or_fifth() -> None:
@@ -304,7 +306,7 @@ def test_resolving_a_silent_last_bar_adds_a_note_on_its_first_beat() -> None:
 def test_the_fallbacks_hold_shifts_and_added_notes_that_are_all_new() -> None:
     single = (Note(60, 0, 1),)
 
-    options = list(_candidates("A''", single, context(), Random(1)))
+    options = list(_candidates("A''", single, context(), Random(1), 3))
 
     assert single not in options
     assert sum(len(option) == 2 for option in options) >= 15  # an added note on each step
@@ -322,7 +324,7 @@ def test_the_fallbacks_leave_out_shifts_out_of_reach() -> None:
     ctx = context()
     lowest = (Note(ctx.reach[0], 0, 1),)
 
-    options = list(_candidates("A'", lowest, ctx, Random(1)))
+    options = list(_candidates("A'", lowest, ctx, Random(1), 1))
 
     assert all(note.pitch >= ctx.reach[0] for option in options for note in option)
     assert {(ctx.reach[1],), (ctx.reach[2],), (ctx.reach[3],)} <= {
@@ -331,7 +333,7 @@ def test_the_fallbacks_leave_out_shifts_out_of_reach() -> None:
 
 
 def test_b_starts_with_a_new_ending() -> None:
-    first = next(_candidates("B", SECTION, context(), Random(1)))
+    first = next(_candidates("B", SECTION, context(), Random(1), 3))
 
     assert list(first[:2]) == list(SECTION[:2])
 
@@ -353,3 +355,77 @@ def test_bad_arguments_are_refused(
     arguments: dict[str, object] = {"key": F_SHARP_MINOR, "seed": 1} | changes
     with pytest.raises(error, match=message):
         generate_phrase(**arguments)  # type: ignore[arg-type]  # deliberately wrong types
+
+
+# Over chords
+
+
+ENDINGS = [  # a progression, the bars it plays over, and the root and fifth of the last bar
+    ("i VI III VII", 4, {4, 11}),  # E
+    ("i VI III VII", 8, {4, 11}),
+    ("i iv v", 4, {6, 1}),  # F#m, as the progression starts again in bar 4
+    ("i iv v", 8, {11, 6}),  # Bm
+    ("F#m D", 8, {2, 9}),  # D
+    ("i", 4, {6, 1}),
+]
+
+
+@pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS.keys())
+@pytest.mark.parametrize("form", list(Form))
+def test_over_chords_the_last_bar_ends_on_its_chords_root_or_fifth(
+    settings: MotifSettings, form: Form
+) -> None:
+    for chords, bars, ends_on in ENDINGS:
+        for seed in range(25):
+            clip = generate_phrase(
+                F_SHARP_MINOR, seed, bars=bars, form=form, settings=settings, chords=chords
+            )
+            last = clip.notes[-1]
+
+            assert last.start >= clip.length - 4
+            assert last.pitch % 12 in ends_on
+
+
+def test_numerals_and_the_chords_they_name_make_the_same_phrase() -> None:
+    for seed in range(20):
+        numerals = generate_phrase(F_SHARP_MINOR, seed, chords="i VI III VII")
+
+        assert numerals == generate_phrase(F_SHARP_MINOR, seed, chords="F#m D A E")
+        assert numerals == generate_phrase(
+            F_SHARP_MINOR, seed, chords=parse_progression("i VI III VII")
+        )
+
+
+def test_chords_change_the_notes_but_not_the_rhythm_of_the_motif() -> None:
+    changed = 0
+    for seed in range(20):
+        plain = generate_phrase(F_SHARP_MINOR, seed)
+        over = generate_phrase(F_SHARP_MINOR, seed, chords="iv V")
+        a, a_over = sections(plain)[0], sections(over)[0]
+
+        assert [(n.start, n.duration) for n in a] == [(n.start, n.duration) for n in a_over]
+        changed += a != a_over
+    assert changed > 10
+
+
+@pytest.mark.parametrize(
+    ("key", "chords", "message"),
+    [
+        ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars"),
+        ("F# minor pentatonic", "i Bb", "Bb has none of the notes of F# minor pentatonic"),
+    ],
+)
+def test_chords_that_do_not_fit_are_refused(key: str, chords: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        generate_phrase(Key.parse(key), 1, chords=chords)
+
+
+@pytest.mark.parametrize("chords", [3, 5])
+def test_building_a_phrase_needs_a_chord_for_each_bar(chords: int) -> None:
+    with pytest.raises(
+        ValueError, match=f"a phrase of 4 bars needs a chord for each, not {chords}"
+    ):
+        build_phrase(
+            Random(1), F_SHARP_MINOR, Form.AAAB, 4, MotifSettings(),
+            chords=[Chord.parse("F#m")] * chords,
+        )  # fmt: skip

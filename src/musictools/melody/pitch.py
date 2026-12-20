@@ -99,13 +99,14 @@ def _moves(
     return moves
 
 
-def walk(
+def walk(  # noqa: PLR0913  (after and harmony are separate, optional keywords)
     rng: Random,
     key: Key,
     starts: Sequence[Fraction],
     settings: MotifSettings,
     *,
     after: int | None = None,
+    harmony: Sequence[frozenset[int]] | None = None,
 ) -> list[int]:
     """A pitch for each note start, walking over the notes of `key` in the settings' range.
 
@@ -116,16 +117,24 @@ def walk(
 
     With `after`, a pitch in the range, the walk carries on from it, as if it were the
     note before the first.
+
+    With `harmony`, the pitch classes of the chord under each note, one set for each
+    start, the walk follows the chords: on beats 1 and 3 it favours the chord's notes
+    instead of the key's tonic, third and fifth, and its arpeggios move between them.
     """
     low, high = settings.pitch_range(key)
     pitches = key.pitches(low, high)
     if after is not None and after not in pitches:
         raise ValueError(f"the walk can only carry on from a note of {key} from {low} to {high}")
+    if harmony is not None and len(harmony) != len(starts):
+        raise ValueError(f"harmony needs a chord for each of {len(starts)} starts")
     stable = stable_pitch_classes(key)
     chord = chord_pitch_classes(key)
     path = [] if after is None else [pitches.index(after)]  # indices into pitches
     kinds: list[_Move | None] = [None] * len(path)
-    for start in starts:
+    for number, start in enumerate(starts):
+        if harmony is not None:
+            stable = chord = harmony[number]
         heading = path[-1] - path[-2] if len(path) > 1 else 0
         if kinds[-1:] == [_Move.LEAP]:  # after a leap, step back
             path.append(path[-1] - (1 if heading > 0 else -1))
