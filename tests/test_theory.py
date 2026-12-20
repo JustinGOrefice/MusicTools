@@ -318,3 +318,12 @@ def test_contains() -> None:
     assert 60 in c_major
     assert 61 not in c_major
     assert "C3" not in c_major
+    assert 0 in c_major
+    assert 127 in c_major
+
+
+@pytest.mark.parametrize("value", [-1, -12, 128, 132, True, False, 60.0, None])
+def test_contains_refuses_what_is_not_a_midi_pitch(value: object) -> None:
+    # -1 and 132 reduce to B and C, and True is the int 1, which is C# in C# major.
+    assert value not in Key.parse("C major")
+    assert value not in Key.parse("C# major")

@@ -156,7 +156,13 @@ class Key:
         return f"{self.tonic} {self.scale.name}"
 
     def __contains__(self, pitch: object) -> bool:
-        return isinstance(pitch, int) and pitch % _OCTAVE in self.pitch_classes
+        """Whether a MIDI pitch is in the key. Anything that is not one is not."""
+        return (
+            isinstance(pitch, int)
+            and not isinstance(pitch, bool)
+            and LOWEST_PITCH <= pitch <= HIGHEST_PITCH
+            and pitch % _OCTAVE in self.pitch_classes
+        )
 
     @property
     def pitch_classes(self) -> tuple[int, ...]:
