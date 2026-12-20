@@ -1,3 +1,3 @@
-"""Template App."""
+"""MusicTools."""
 
 __version__ = "0.1.0"
