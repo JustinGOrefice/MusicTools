@@ -6,6 +6,7 @@ import pytest
 
 from musictools.drums import (
     GENERAL_MIDI,
+    GHOST,
     PRESETS,
     DrumPattern,
     Instrument,
@@ -85,7 +86,7 @@ def test_every_preset_has_a_one_line_description_and_tempo(preset: Preset) -> No
     [
         (Style.BOOM_BAP, (85, 95), False),
         (Style.TRAP, (130, 160), True),
-        (Style.DRILL, (138, 145), True),
+        (Style.DRILL, (140, 150), True),
         (Style.LOFI, (70, 90), False),
     ],
 )
@@ -120,14 +121,28 @@ def test_trap_backbeat_is_on_3_only(preset: Preset) -> None:
 
 
 @pytest.mark.parametrize("preset", by_style(Style.DRILL), ids=lambda p: p.name)
-def test_drill_snare_moves_from_3_to_4_over_3_3_2_hats(preset: Preset) -> None:
+def test_drill_keeps_the_snare_on_3_with_offbeat_kicks_and_gaps(preset: Preset) -> None:
+    # US drill, as in Chicago and New York: no sliding snare, unlike UK drill.
     pattern = preset.pattern
-    loud_snares = {h.position for h in pattern.hits(SNARE) if h.velocity >= 100}
+    backbeat = (SNARE, CLAP, Instrument.RIM)
+    loud = DrumPattern(
+        pattern.bars, {i: [h for h in pattern.hits(i) if h.velocity > GHOST] for i in backbeat}
+    )
+    hats = sorted(positions(pattern, HAT, Instrument.OPEN_HAT))
+    following = [*hats[1:], hats[0] + pattern.length]  # the loop comes round again
+    gaps = [after - before for before, after in zip(hats, following, strict=True)]
 
-    assert pattern.bars == 2
-    assert loud_snares == {2, 4 + 3}
-    tresillo = {F(0), F(3, 4), F(3, 2), F(2), F(11, 4), F(7, 2)}
-    assert tresillo <= beats_in_bar(pattern, 0, HAT)
+    for bar in range(pattern.bars):
+        assert beats_in_bar(loud, bar, *backbeat) == {2}
+    assert any(p.denominator == 4 for p in positions(pattern, KICK))  # on an e or an a
+    assert max(gaps) >= F(3, 4)  # the hats stop for at least three 16ths
+
+
+def test_a_drill_preset_has_a_ghost_snare_on_the_and_of_4() -> None:
+    snares = [h for preset in by_style(Style.DRILL) for h in preset.pattern.hits(SNARE)]
+    ghosts = {h.position % 4 for h in snares if h.velocity <= GHOST}
+
+    assert F(7, 2) in ghosts
 
 
 def test_lofi_is_sparser_and_softer_than_boom_bap() -> None:
@@ -148,7 +163,7 @@ def test_lofi_is_sparser_and_softer_than_boom_bap() -> None:
 
 def test_get_preset_by_name() -> None:
     assert get_preset("trap-sparse-kick").style is Style.TRAP
-    assert get_preset(" Drill-Bounce ").name == "drill-bounce"
+    assert get_preset(" Drill-Open-Hat ").name == "drill-open-hat"
     message = r"unknown preset 'trap'; choose one of: boom-bap-classic, "
     with pytest.raises(ValueError, match=message):
         get_preset("trap")

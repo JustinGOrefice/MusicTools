@@ -55,7 +55,7 @@ preset and seed, like `trap-open-hat-7.mid`, and so is the track inside it, even
 | --- | --- | --- |
 | `boom-bap` | 85-95 BPM | Swung 16ths (58%), a little loose |
 | `trap` | 130-160 BPM, counted in half time | Straight and tight, with hat rolls |
-| `drill` | 138-145 BPM, counted in half time | Straight and tight, with fewer rolls, and the snare sliding from beat 3 to beat 4 |
+| `drill` | 140-150 BPM, counted in half time | US drill, as in Chicago and New York: snare on 3 like trap, offbeat kicks, gaps in the hats and fewer rolls |
 | `lofi` | 70-90 BPM | Swung harder (62%), softer and looser |
 
 Half time means the backbeat lands on beat 3 rather than 2 and 4, so a trap beat at 140

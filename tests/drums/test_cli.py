@@ -148,14 +148,14 @@ def test_show_prints_the_notation_as_written(
 
 
 def test_show_says_how_the_groove_is_counted(capsys: pytest.CaptureFixture[str]) -> None:
-    for name in ("boom-bap-classic", "trap-sixteenth-hats", "drill-bounce"):
+    for name in ("boom-bap-classic", "trap-sixteenth-hats", "drill-open-hat"):
         drums("show", name)
     headings = [line for line in capsys.readouterr().out.splitlines() if ": " in line]
 
     assert headings == [
         "boom-bap-classic: boom-bap, 85-95 BPM, 2 bars",
         "trap-sixteenth-hats: trap, 130-160 BPM counted in half time, 1 bar",
-        "drill-bounce: drill, 138-145 BPM counted in half time, 2 bars",
+        "drill-open-hat: drill, 140-150 BPM counted in half time, 2 bars",
     ]
 
 
@@ -221,12 +221,12 @@ def test_a_chosen_seed_is_short(here: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 @pytest.mark.parametrize("bars", [1, 2, 3, 7, 256])
 def test_generate_bars(here: Path, capsys: pytest.CaptureFixture[str], bars: int) -> None:
-    drums("generate", "--preset", "drill-bounce", "--seed", "3", "--bars", str(bars))
-    written = here / "drill-bounce-3.mid"
+    drums("generate", "--preset", "drill-open-hat", "--seed", "3", "--bars", str(bars))
+    written = here / "drill-open-hat-3.mid"
 
     assert length_of(written) == bars * 4 * TICKS_PER_BEAT
-    assert written.read_bytes() == played("drill-bounce", 3, bars=bars)
-    assert f": {bars} bar{'s' if bars > 1 else ''} at 141 BPM," in capsys.readouterr().out
+    assert written.read_bytes() == played("drill-open-hat", 3, bars=bars)
+    assert f": {bars} bar{'s' if bars > 1 else ''} at 145 BPM," in capsys.readouterr().out
 
 
 def test_generate_bpm_sets_only_the_tempo(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
