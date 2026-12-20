@@ -164,7 +164,9 @@ def _note_spans(clip: Clip) -> list[tuple[int, int, int, int]]:
     end = _tick(clip.length)
     spans: list[list[int]] = []
     sounding: dict[int, list[int]] = {}  # pitch -> the span of its latest note
-    for note in sorted(clip.notes, key=lambda n: n.start):  # stable: equal starts keep order
+    # Sort on the rounded tick, not the exact start: the stable sort then keeps the listed
+    # order among notes that land on one tick, which is what decides the note kept.
+    for note in sorted(clip.notes, key=lambda n: _tick(n.start)):
         on = _tick(note.start)
         off = min(max(_tick(note.end), on + 1), end)
         if off <= on:  # starts within half a tick of the end: nothing is left to play

@@ -119,6 +119,13 @@ def test_notes_on_one_pitch_starting_together_keep_the_last_listed() -> None:
     assert notes_in(midi) == [(36, 0, 960, 120)]
 
 
+def test_notes_on_one_pitch_rounding_to_one_tick_keep_the_last_listed() -> None:
+    # The first starts later than the second, but by less than half a tick.
+    midi = read_back(Clip([Note(36, F(1, 2000), 1, 50), Note(36, 0, 2, 120)], 4))
+
+    assert notes_in(midi) == [(36, 0, 960, 120)]
+
+
 def test_a_note_ending_where_the_next_starts_is_not_cut_off() -> None:
     midi = read_back(Clip([Note(38, 0, 1), Note(38, 1, 1)], 2))
 
