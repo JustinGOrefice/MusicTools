@@ -73,7 +73,7 @@ class Preset:
 _TEMPOS = {
     Style.BOOM_BAP: (85, 95),
     Style.TRAP: (130, 160),
-    Style.DRILL: (138, 145),
+    Style.DRILL: (140, 150),
     Style.LOFI: (70, 90),
 }
 _HALF_TIME = {Style.TRAP, Style.DRILL}
@@ -150,37 +150,40 @@ PRESETS = (
         open-hat  ....|....|....|....||....|....|....|..x.
         """,
     ),
-    # Drill: 3+3+2 hats, and the snare moves from beat 3 in bar 1 to beat 4 in bar 2.
+    # Drill, as played in Chicago and New York: the snare stays on 3 in every bar, as in
+    # trap, under sparse, syncopated kicks and hats that leave gaps for rolls to fill. A
+    # rim or clap only ever doubles the snare.
     _preset(
-        "drill-sliding-snare",
+        "drill-ghost-snare",
         Style.DRILL,
-        "3+3+2 hats with the snare on 3, then pushed to 4 in the second bar",
+        "Snare on 3 with a ghost on the and of 4, offbeat kicks and gaps in the hats",
         """
-        kick   x...|....|....|..x.||....|..x.|....|....
-        snare  ....|....|x...|....||....|....|....|x...
-        hat    x..x|..x.|x..x|..x.||x..x|..x.|x..x|..x.
+        kick   x...|..x.|....|.x..||x..x|....|..x.|....
+        snare  ....|....|x...|..o.||....|....|x...|..o.
+        hat    x.xx|x.x.|x...|x.x.||x.xx|x.x.|x...|x.xx
         """,
     ),
     _preset(
-        "drill-counter-snare",
+        "drill-open-hat",
         Style.DRILL,
-        "Sliding snare answered by rim hits and a ghost snare",
+        "Snare and clap on 3, an open hat on the and of 2 leading in, sparse kick",
         """
-        kick   x...|....|..x.|....||....|x...|....|....
-        snare  ....|....|x...|....||....|....|..o.|x...
-        rim    ....|....|....|...x||....|..x.|....|....
-        hat    x..x|..x.|x..x|..x.||x..x|..x.|x..x|..x.
+        kick      x...|....|...x|....||x...|.x..|....|..x.
+        snare     ....|....|x...|....||....|....|x...|....
+        clap      ....|....|x...|....||....|....|x...|....
+        hat       x.x.|x...|x.x.|x...||x.x.|x...|x.x.|x.xx
+        open-hat  ....|..x.|....|....||....|..x.|....|....
         """,
     ),
     _preset(
-        "drill-bounce",
+        "drill-rim-snare",
         Style.DRILL,
-        "Sliding snare with the hats broken up and an open hat at the end of bar 2",
+        "Accented snare doubled by a rim on 3, bouncing kick, bursts of 16th hats",
         """
-        kick      x...|....|....|.x..||....|..x.|.x..|....
-        snare     ....|....|x...|....||....|....|....|x...
-        hat       x..x|..x.|x..x|..x.||x..x|..x.|x.x.|x...
-        open-hat  ....|....|....|....||....|....|....|..x.
+        kick   x..x|..x.|....|....||x...|..xx|....|.x..
+        snare  ....|....|X...|....||....|....|X...|....
+        rim    ....|....|x...|....||....|....|x...|....
+        hat    xxx.|xx.x|x...|xxx.||xxx.|xx.x|x...|x.x.
         """,
     ),
     # Lo-fi: relaxed boom bap with fewer hits and softer hats.
