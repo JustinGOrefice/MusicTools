@@ -156,6 +156,24 @@ MELODY_STYLES = {
         ),
         forms=(Form.AAAB,),
     ),
+    # New Orleans bounce, in full time: a high bell arpeggio that loops over the drums,
+    # up and down through the chord on most 8ths, riding the claps. Each note is struck
+    # short, with few repeats and no leaps; every section starts the same way, so the
+    # figure keeps coming round.
+    Style.BOUNCE: MelodyStyle(
+        scales=(MINOR_PENTATONIC, NATURAL_MINOR),
+        motif=MotifSettings(
+            grid=Grid.EIGHTH,
+            octave=4,
+            density=0.8,
+            syncopation=0.4,
+            leaps=0,
+            repeats=0.05,
+            arpeggio=0.85,
+            staccato=0.5,
+        ),
+        forms=(Form.AAAB, Form.ABAB),
+    ),
 }
 """Each style's melody settings."""
 

@@ -12,7 +12,7 @@ from musictools.melody import MELODY_STYLES, Form, MotifSettings, generate_melod
 from musictools.midi import TICKS_PER_BEAT, Clip, midi_bytes
 from musictools.theory import SCALES, Key
 
-STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
+STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce"
 """The styles melodies come in, as `--style` lists them."""
 
 
@@ -80,7 +80,7 @@ def test_scales_lists_every_scale_with_its_notes_and_styles(
         f"{scale.name}  " for scale in SCALES
     ]
     assert rows[1].split() == ["minor", "C", "D", "Eb", "F", "G", "Ab", "Bb",
-                               "drill,", "crunk,", "memphis"]  # fmt: skip
+                               "drill,", "crunk,", "memphis,", "bounce"]  # fmt: skip
     assert rows[2].split() == ["harmonic", "minor", "C", "D", "Eb", "F", "G", "Ab", "B",
                                "trap,", "drill,", "crunk"]  # fmt: skip
     assert rows[4].split() == ["phrygian", "C", "Db", "Eb", "F", "G", "Ab", "Bb",
