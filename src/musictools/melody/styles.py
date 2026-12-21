@@ -119,6 +119,24 @@ MELODY_STYLES = {
         ),
         forms=(Form.ABAB, Form.AA1AA2),
     ),
+    # Crunk: a short, hard synth riff in minor over the straight, full-time drums: 16ths,
+    # about four a bar, many of them short stabs and repeated notes. Each bar of the motif
+    # plays the same rhythm, so in an 8-bar melody the second bar answers the first in its
+    # rhythm, and the loop comes round almost unchanged.
+    Style.CRUNK: MelodyStyle(
+        scales=(NATURAL_MINOR, HARMONIC_MINOR),
+        motif=MotifSettings(
+            grid=Grid.SIXTEENTH,
+            octave=3,
+            density=0.25,
+            syncopation=0.2,
+            leaps=0.25,
+            repeats=0.45,
+            staccato=0.5,
+            ostinato=True,
+        ),
+        forms=(Form.AAAB, Form.AA1AA2),
+    ),
     # Memphis, and the American phonk that grew from it: in half time like the drums, on
     # 8ths. A short, dark riff for bells, piano or a pitched cowbell: about 3 notes a bar,
     # often short and repeated, on a few notes from the tonic up to the minor sixth, where

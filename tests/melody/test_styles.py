@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise, product
+from statistics import mean
 
 import pytest
 
@@ -20,7 +21,7 @@ from musictools.melody import (
 )
 from musictools.melody.phrase import VARIATION_ROOM
 from musictools.melody.styles import _rejoined
-from musictools.midi import TICKS_PER_BEAT, Note, midi_bytes
+from musictools.midi import TICKS_PER_BEAT, Clip, Note, midi_bytes
 from musictools.theory import (
     DORIAN,
     HARMONIC_MINOR,
@@ -37,17 +38,18 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_the_four_first_styles_west_coast_and_memphis_have_melody_settings() -> None:
+def test_the_four_first_styles_west_coast_crunk_and_memphis_have_melody_settings() -> None:
     # The other styles #15 added are drum styles; melodies do not come in them yet.
     assert list(MELODY_STYLES) == [
-        Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.MEMPHIS
+        Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.CRUNK,
+        Style.MEMPHIS,
     ]  # fmt: skip
-    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, memphis"
+    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
 
 
 @pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
 def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    names = "boom-bap, trap, drill, lofi, west-coast, memphis"
+    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
     message = f"melodies have no {style} style; choose one of: {names}$"
     with pytest.raises(ValueError, match=message):
         generate_melody(style, "F# minor", 1)
@@ -61,6 +63,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.DRILL, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.LOFI, {DORIAN, MAJOR}),
         (Style.WEST_COAST, {MINOR_PENTATONIC, DORIAN}),
+        (Style.CRUNK, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.MEMPHIS, {PHRYGIAN, NATURAL_MINOR}),
     ],
 )
@@ -87,6 +90,7 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
         (Style.DRILL, Grid.QUARTER_TRIPLET),
         (Style.LOFI, Grid.EIGHTH),
         (Style.WEST_COAST, Grid.EIGHTH),
+        (Style.CRUNK, Grid.SIXTEENTH),
         (Style.MEMPHIS, Grid.EIGHTH),
     ],
 )
@@ -183,6 +187,73 @@ def test_west_coast_holds_notes_over_the_bar_line_as_a_legato_lead_does() -> Non
     assert notes_over_the_bar_line(Style.WEST_COAST) > len(SEEDS)  # about 2 a melody
     # a 4-bar melody's sections are a bar each, and without legato a note stops at the end
     assert notes_over_the_bar_line(Style.WEST_COAST, replace(settings, legato=False)) == 0
+
+
+def test_crunk_is_a_mid_riff_of_short_repeated_notes_in_one_rhythm() -> None:
+    crunk = MELODY_STYLES[Style.CRUNK]
+    others = [style.motif for name, style in MELODY_STYLES.items() if name is not Style.CRUNK]
+
+    assert crunk.motif.octave == MELODY_STYLES[Style.BOOM_BAP].motif.octave == 3
+    assert crunk.motif.repeats > DEFAULT.repeats
+    assert crunk.motif.staccato > DEFAULT.staccato
+    assert not crunk.motif.legato
+    assert crunk.motif.ostinato
+    assert not any(other.ostinato for other in others)
+    assert crunk.forms == (Form.AAAB, Form.AA1AA2)  # no ABAB, which changes half the loop
+
+
+def by_bar(clip: Clip) -> list[list[Note]]:
+    """The notes that start in each bar of the clip, timed from the start of their bar."""
+    bars: list[list[Note]] = [[] for _ in range(clip.length // 4)]
+    for note in clip.notes:
+        bar = note.start // 4
+        bars[bar].append(Note(note.pitch, note.start - 4 * bar, note.duration, note.velocity))
+    return bars
+
+
+def rhythm(notes: Sequence[Note]) -> list[tuple[Fraction, Fraction]]:
+    """The notes' starts and lengths."""
+    return [(note.start, note.duration) for note in notes]
+
+
+@pytest.mark.parametrize("chords", [None, "i VI III VII"])
+def test_crunks_second_bar_answers_its_first_in_the_same_rhythm(chords: str | None) -> None:
+    answered = 0
+    for seed in SEEDS:
+        call, answer, *_ = by_bar(
+            generate_melody(Style.CRUNK, "G", seed, bars=8, chords=chords).clip
+        )
+
+        assert rhythm(answer) == rhythm(call)
+        answered += [note.pitch for note in answer] != [note.pitch for note in call]
+    assert answered > len(SEEDS) / 2  # on other notes, in almost every melody
+
+
+@pytest.mark.parametrize("chords", [None, "i VI III VII"])
+def test_a_crunk_riff_comes_round_almost_unchanged(chords: str | None) -> None:
+    def bars_like_the_first(settings: MotifSettings) -> list[int]:
+        counts = []
+        for seed in SEEDS:
+            melody = generate_melody(Style.CRUNK, "G", seed, bars=8, settings=settings,
+                                     chords=chords)  # fmt: skip
+            rhythms = [rhythm(bar) for bar in by_bar(melody.clip)]
+            counts.append(rhythms.count(rhythms[0]))
+        return counts
+
+    crunk = MELODY_STYLES[Style.CRUNK].motif
+    # B's turnaround changes one bar, and each variation in AA'AA'' one at most
+    assert min(bars_like_the_first(crunk)) >= 6
+    # without ostinato, the motif's two bars differ, so at most half the bars are like bar 1
+    assert mean(bars_like_the_first(replace(crunk, ostinato=False))) < 5
+
+
+def test_ostinato_changes_nothing_in_a_4_bar_crunk_melody() -> None:
+    # its sections are a bar long, so the motif is a one-bar riff either way
+    off = replace(MELODY_STYLES[Style.CRUNK].motif, ostinato=False)
+    for seed in SEEDS:
+        melody = generate_melody(Style.CRUNK, "G", seed)
+
+        assert melody == generate_melody(Style.CRUNK, "G", seed, settings=off)
 
 
 def test_memphis_is_a_narrow_low_riff_of_short_repeated_notes() -> None:
@@ -314,10 +385,17 @@ def test_the_same_seed_gives_the_same_melody() -> None:
 
 
 @pytest.mark.parametrize(
-    ("style", "step"), [(Style.TRAP, F(1, 2)), (Style.DRILL, F(2, 3)), (Style.MEMPHIS, F(1, 2))]
+    ("style", "step"),
+    [
+        (Style.TRAP, F(1, 2)),
+        (Style.DRILL, F(2, 3)),
+        (Style.CRUNK, F(1, 4)),
+        (Style.MEMPHIS, F(1, 2)),
+    ],
 )
-def test_the_half_time_styles_start_every_note_on_their_grid(style: Style, step: Fraction) -> None:
-    # trap and drill are straight; Memphis's light swing moves 16ths, and no note starts on one
+def test_these_styles_start_every_note_on_their_grid(style: Style, step: Fraction) -> None:
+    # trap, drill and crunk are straight; Memphis's light swing moves 16ths, and no note
+    # starts on one
     for seed in SEEDS:
         starts = [note.start for note in generate_melody(style, "C", seed).clip.notes]
 

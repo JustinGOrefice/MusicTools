@@ -174,7 +174,7 @@ even when the style chose the scale from a tonic alone.
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
-| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast` or `memphis`: the register, rhythm, forms and feel |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast`, `crunk` or `memphis`: the register, rhythm, forms and feel |
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
@@ -208,9 +208,9 @@ again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
 
-Melodies come in six of the drum styles: boom bap, trap, drill, lo-fi, West Coast and
-Memphis. `--style` refuses the others, which have drums and 808 lines but no melody style
-yet.
+Melodies come in seven of the drum styles: boom bap, trap, drill, lo-fi, West Coast, crunk
+and Memphis. `--style` refuses the others, which have drums and 808 lines but no melody
+style yet.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -219,6 +219,7 @@ yet.
 | `drill` | minor, harmonic minor | Mid, over a tenth | Half time: quarter-note triplets, about 3 notes a bar, leaps of up to an octave | Straight |
 | `lofi` | Dorian, major | Mid | Unhurried 8ths, about 3 or 4 notes a bar, held, moving through the chord | Loose like the drums |
 | `west-coast` | minor pentatonic, Dorian | High: octave 4 | G-funk's lead: 8ths, about 2 or 3 notes a bar, each held into the next, even over the bar line, but for a rest now and then | A little loose, like the drums |
+| `crunk` | minor, harmonic minor | Mid: the tonic in octave 3 | A riff on 16ths, about 4 notes a bar, many short or repeated, in the same rhythm every bar but for a turnaround or a variation or two | Straight, like the drums |
 | `memphis` | Phrygian, minor | Mid: octave 3, from the tonic up to the minor sixth; further over `--chords` | Half time: 8ths, about 3 notes a bar, short and often repeated; one riff three times, then with a new ending | Swung with the drums (54%), which moves only 16ths: notes start on straight 8ths |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
@@ -226,9 +227,9 @@ The seed also picks one of the style's forms, the order its four sections play i
 
 | Form | Plays | Styles |
 | --- | --- | --- |
-| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, Memphis |
+| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, crunk, Memphis |
 | `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast |
-| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast |
+| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast, crunk |
 
 A variation moves the motif up or down a scale step or two, or an octave, or leaves a
 note out or adds one. A melody in no style can have any form.
@@ -243,14 +244,21 @@ one note fits the chords it then sounds over on beats 1 and 3; otherwise it stop
 section's end. Inside a section, a note can be held over a bar line into a chord it
 doesn't fit, as in every style.
 
+A crunk melody is a riff: each bar of its motif plays the same rhythm. In an 8-bar
+melody, whose sections are two bars long, the second bar answers the first in its
+rhythm, mostly on other notes, and at least six of the eight bars play the first bar's
+rhythm: the new ending changes one bar, and each variation one at most. In the other
+styles, the two bars of a section each have a rhythm of their own. A 4-bar melody's
+sections are a bar long, so there it makes no difference.
+
 ### Keys and scales
 
 ```
 $ uv run musictools melody scales
 SCALE             IN C               STYLES
 major             C D E F G A B      lofi
-minor             C D Eb F G Ab Bb   drill, memphis
-harmonic minor    C D Eb F G Ab B    trap, drill
+minor             C D Eb F G Ab Bb   drill, crunk, memphis
+harmonic minor    C D Eb F G Ab B    trap, drill, crunk
 dorian            C D Eb F G A Bb    boom-bap, lofi, west-coast
 phrygian          C Db Eb F G Ab Bb  trap, memphis
 minor pentatonic  C Eb F G Bb        boom-bap, west-coast
@@ -322,6 +330,10 @@ Lead, with glide (portamento) on and set to slide between every note. Glide set 
 or fingered slides only between notes that overlap, and a melody's notes never do: each
 runs into the next, end to start. The slides come from the instrument: the MIDI file has
 none.
+
+For a crunk riff, play a crunk melody on a loud, bright synth lead in mono, such as a
+detuned saw preset from Synth Lead, with a short release. The notes' lengths then decide
+which notes stab and which ring on.
 
 ## 808 bass lines
 

@@ -57,6 +57,10 @@ class MotifSettings:
       over into the next section until the next note starts, as a lead played legato
       does, rather than stopping at the section's end. Over chords, it carries on only
       if the chords it would then sound over on beats 1 and 3 share a note.
+    - `ostinato`: whether each bar of a two-bar motif plays the same rhythm, as a riff
+      does. The second bar has the first's note starts and lengths, and its pitches walk
+      on from the first bar's, so it answers the first in its rhythm. The first bar's last
+      note ends by the bar line. A one-bar motif is the same either way.
     """
 
     bars: int = 1
@@ -71,6 +75,7 @@ class MotifSettings:
     arpeggio: float = 0.0
     staccato: float = 0.3
     legato: bool = False
+    ostinato: bool = False
 
     def __post_init__(self) -> None:
         if check_int(self.bars, "bars") not in _BARS:
@@ -91,6 +96,8 @@ class MotifSettings:
         check_share(self.staccato, "staccato")
         if not isinstance(self.legato, bool):
             raise TypeError(f"legato must be True or False, not {self.legato!r}")
+        if not isinstance(self.ostinato, bool):
+            raise TypeError(f"ostinato must be True or False, not {self.ostinato!r}")
 
     def pitch_range(self, key: Key) -> tuple[int, int]:
         """The lowest and highest pitch a motif in `key` may use: the tonic in `octave`,
