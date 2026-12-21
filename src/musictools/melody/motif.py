@@ -48,10 +48,17 @@ def motif_notes(
 
     `harmony` gives the pitch classes of the chord at a time in the motif, for the walk
     to follow (see `musictools.melody.pitch.walk`).
+
+    With `settings.ostinato`, the rhythm is drawn for one bar and played in each bar, so
+    a one-bar motif comes out the same with it or without.
     """
-    length = Fraction(settings.bars * BEATS_PER_BAR)
-    starts = onsets(rng, settings.bars, settings.grid, settings.density, settings.syncopation)
-    lengths = note_lengths(rng, starts, length, settings.grid, settings.staccato)
+    drawn = 1 if settings.ostinato else settings.bars
+    length = Fraction(drawn * BEATS_PER_BAR)
+    rhythm = onsets(rng, drawn, settings.grid, settings.density, settings.syncopation)
+    held = note_lengths(rng, rhythm, length, settings.grid, settings.staccato)
+    plays = settings.bars // drawn  # how many times the drawn rhythm plays
+    starts = [play * length + start for play in range(plays) for start in rhythm]
+    lengths = held * plays
     chords = None if harmony is None else [harmony(start) for start in starts]
     pitches = walk(rng, key, starts, settings, harmony=chords)
     return [
@@ -64,10 +71,11 @@ def generate_motif(key: Key, seed: int, settings: MotifSettings | None = None) -
     """A one or two bar motif in `key`, one note at a time, as a clip in 4/4.
 
     The rhythm comes first: note starts on the grid, chosen by density and syncopation,
-    and how long each note lasts. Then a weighted walk over the key's notes gives each
-    note its pitch (see `musictools.melody.pitch.walk`), and each note gets a velocity, a
-    little louder on the beat. The seed decides every random choice, so the same key,
-    seed and settings always give the same motif.
+    and how long each note lasts, the same in both bars with ostinato settings. Then a
+    weighted walk over the key's notes gives each note its pitch (see
+    `musictools.melody.pitch.walk`), and each note gets a velocity, a little louder on the
+    beat. The seed decides every random choice, so the same key, seed and settings always
+    give the same motif.
     """
     check_key(key)
     check_int(seed, "seed")

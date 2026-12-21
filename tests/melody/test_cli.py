@@ -12,7 +12,7 @@ from musictools.melody import MELODY_STYLES, Form, MotifSettings, generate_melod
 from musictools.midi import TICKS_PER_BEAT, Clip, midi_bytes
 from musictools.theory import SCALES, Key
 
-STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, memphis"
+STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
 """The styles melodies come in, as `--style` lists them."""
 
 
@@ -79,8 +79,10 @@ def test_scales_lists_every_scale_with_its_notes_and_styles(
     assert [row[: len(scale.name) + 2] for row, scale in zip(rows, SCALES, strict=True)] == [
         f"{scale.name}  " for scale in SCALES
     ]
+    assert rows[1].split() == ["minor", "C", "D", "Eb", "F", "G", "Ab", "Bb",
+                               "drill,", "crunk,", "memphis"]  # fmt: skip
     assert rows[2].split() == ["harmonic", "minor", "C", "D", "Eb", "F", "G", "Ab", "B",
-                               "trap,", "drill"]  # fmt: skip
+                               "trap,", "drill,", "crunk"]  # fmt: skip
     assert rows[4].split() == ["phrygian", "C", "Db", "Eb", "F", "G", "Ab", "Bb",
                                "trap,", "memphis"]  # fmt: skip
     assert rows[6].split() == ["major", "pentatonic", "C", "D", "E", "G", "A"]  # no style's
@@ -251,6 +253,19 @@ def test_octave_and_density_replace_the_styles(here: Path, style: Style | None) 
     assert (here / "octave.mid").read_bytes() == made(
         style, Key.parse("A minor"), 5, name, settings=replace(base, octave=5)
     )
+
+
+def test_octave_and_density_keep_crunks_riff(here: Path) -> None:
+    melody("generate", "--key", "G minor", "--style", "crunk", "--bars", "8", "--seed", "3",
+           "--octave", "4", "--density", "0.3")  # fmt: skip
+    riff = replace(MELODY_STYLES[Style.CRUNK].motif, octave=4, density=0.3)
+    file = here / "G-minor-crunk-3.mid"
+
+    assert riff.ostinato
+    assert file.read_bytes() == made(Style.CRUNK, Key.parse("G minor"), 3, file.stem, bars=8,
+                                     settings=riff)  # fmt: skip
+    assert file.read_bytes() != made(Style.CRUNK, Key.parse("G minor"), 3, file.stem, bars=8,
+                                     settings=replace(riff, ostinato=False))  # fmt: skip
 
 
 # Generating several

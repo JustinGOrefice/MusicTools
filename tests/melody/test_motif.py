@@ -1,3 +1,4 @@
+from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
 from statistics import mean
@@ -26,6 +27,7 @@ SETTINGS = {
     "8ths": MotifSettings(bars=2, grid=Grid.EIGHTH, repeats=0.5),
     "busy and leaping": MotifSettings(density=0.9, leaps=0.6, repeats=0.1, span=7),
     "sparse and wide": MotifSettings(bars=2, density=0.1, octave=5, span=24, staccato=1),
+    "riff": MotifSettings(bars=2, density=0.25, repeats=0.45, staccato=0.5, ostinato=True),
 }
 
 
@@ -113,6 +115,48 @@ def test_a_motif_is_a_4_4_clip_on_its_grid(bars: int, grid: Grid) -> None:
     assert clip.time_signature == (4, 4)
     assert all((note.start / grid.step).denominator == 1 for note in clip.notes)
     assert midi_bytes(clip).startswith(b"MThd")
+
+
+def bar_rhythms(clip: Clip) -> list[list[tuple[Fraction, Fraction]]]:
+    """The starts and lengths of the notes that start in each bar, timed from the bar."""
+    bars: list[list[tuple[Fraction, Fraction]]] = [[] for _ in range(clip.length // 4)]
+    for note in clip.notes:
+        bar = note.start // 4
+        bars[bar].append((note.start - 4 * bar, note.duration))
+    return bars
+
+
+@pytest.mark.parametrize("staccato", [0, 0.5, 1])
+@pytest.mark.parametrize("grid", list(Grid))
+def test_an_ostinato_plays_its_first_bars_rhythm_again_on_other_notes(
+    grid: Grid, staccato: float
+) -> None:
+    settings = MotifSettings(bars=2, grid=grid, staccato=staccato, ostinato=True)
+    answered = 0
+    for clip in motifs(F_SHARP_MINOR, settings):
+        call, answer = bar_rhythms(clip)
+
+        assert answer == call
+        assert all(start + length <= 4 for start, length in call)  # stops by the bar line
+        pitches = [note.pitch for note in clip.notes]
+        answered += pitches[: len(call)] != pitches[len(call) :]
+    assert answered > len(SEEDS) / 2  # the walk carries on, so the notes differ
+
+
+def test_without_ostinato_each_bar_has_its_own_rhythm() -> None:
+    clips = motifs(F_SHARP_MINOR, MotifSettings(bars=2, density=0.25))
+    alike = [bar_rhythms(clip)[0] == bar_rhythms(clip)[1] for clip in clips]
+
+    assert sum(alike) < len(SEEDS) / 10
+
+
+@pytest.mark.parametrize("grid", list(Grid))
+def test_ostinato_leaves_a_one_bar_motif_as_it_is(grid: Grid) -> None:
+    settings = MotifSettings(grid=grid, density=0.25, staccato=0.5)
+
+    assert motifs(F_SHARP_MINOR, replace(settings, ostinato=True)) == motifs(
+        F_SHARP_MINOR, settings
+    )
 
 
 @pytest.mark.parametrize(

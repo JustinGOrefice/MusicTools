@@ -61,6 +61,8 @@ def test_a_range_outside_midi_is_refused(octave: int, message: str) -> None:
         ({"staccato": 2}, ValueError, "staccato must be from 0 to 1"),
         ({"legato": 1}, TypeError, "legato must be True or False, not 1"),
         ({"legato": "yes"}, TypeError, "legato must be True or False"),
+        ({"ostinato": 1}, TypeError, "ostinato must be True or False, not 1"),
+        ({"ostinato": None}, TypeError, "ostinato must be True or False, not None"),
     ],
 )
 def test_bad_settings_are_refused(
@@ -85,3 +87,8 @@ def test_every_move_can_be_given_away() -> None:
 def test_legato_is_off_by_default() -> None:
     assert MotifSettings().legato is False
     assert MotifSettings(legato=True).legato is True
+
+
+def test_ostinato_is_off_unless_asked_for() -> None:
+    assert MotifSettings().ostinato is False
+    assert MotifSettings(ostinato=True).ostinato is True
