@@ -10,6 +10,7 @@ import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import pairwise
 
 from musictools.drums.feel import STYLE_FEELS
 from musictools.drums.presets import Style
@@ -148,6 +149,23 @@ def _one_at_a_time(notes: Iterable[Note], length: Fraction) -> list[Note]:
     ]
 
 
+def _rejoined(before: Sequence[Note], after: Sequence[Note]) -> list[Note]:
+    """`after`, the notes of `before` with their starts moved by the feel, with each note
+    that ran into the next in `before` running into it again.
+
+    The feel moves each start by its own amount and keeps each length, which opens gaps
+    of a few ticks between notes that touched. A synth in legato mode slides only between
+    notes that touch, and starts a gapped note over.
+    """
+    joined = list(after)
+    for index, (note, following) in enumerate(pairwise(before)):
+        if note.end == following.start:
+            moved = joined[index]
+            end = joined[index + 1].start
+            joined[index] = Note(moved.pitch, moved.start, end - moved.start, moved.velocity)
+    return joined
+
+
 def _check_style(style: Style | None, key: Key | str, settings: MotifSettings | None) -> None:
     if style is not None and not isinstance(style, Style):
         raise TypeError(f"style must be a Style, such as Style.TRAP, or None, not {style!r}")
@@ -175,9 +193,10 @@ def generate_melody(  # noqa: PLR0913  (each is a separate option, all but three
     `key` is a Key, which sets the scale whatever the style's, or just a tonic such as
     "F#", to use one of the style's scales. The seed picks the scale and one of the
     style's forms, then makes the phrase, swings it and loosens its timing as the
-    style's drums do, so the same arguments always give the same melody. The seed draws
-    a scale even when `key` has one, so a melody whose seed picked F# minor comes out
-    the same when asked for in F# minor.
+    style's drums do, so the same arguments always give the same melody. With legato
+    motif settings, notes that ran into each other before their timing was loosened
+    still do after it. The seed draws a scale even when `key` has one, so a melody whose
+    seed picked F# minor comes out the same when asked for in F# minor.
 
     `settings` replaces the style's motif settings, keeping its scales, forms and feel.
     With no style, the melody has the default motif settings and any form, and is
@@ -205,8 +224,10 @@ def generate_melody(  # noqa: PLR0913  (each is a separate option, all but three
     notes = list(phrase.notes)
     if style is not None:
         feel = STYLE_FEELS[style]
-        notes = swing_notes(notes, feel.swing, feel.swing_unit)
-        notes = humanize_notes(notes, rng, timing_spread=feel.timing_spread, length=phrase.length)
+        swung = swing_notes(notes, feel.swing, feel.swing_unit)
+        notes = humanize_notes(swung, rng, timing_spread=feel.timing_spread, length=phrase.length)
+        if motif.legato:
+            notes = _rejoined(swung, notes)
     clip = Clip(
         _one_at_a_time(notes, phrase.length),
         phrase.length,

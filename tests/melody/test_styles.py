@@ -16,7 +16,8 @@ from musictools.melody import (
     home_pitch_classes,
 )
 from musictools.melody.phrase import VARIATION_ROOM
-from musictools.midi import TICKS_PER_BEAT, midi_bytes
+from musictools.melody.styles import _rejoined
+from musictools.midi import TICKS_PER_BEAT, Note, midi_bytes
 from musictools.theory import (
     DORIAN,
     HARMONIC_MINOR,
@@ -138,6 +139,36 @@ def notes_over_the_bar_line(style: Style, settings: MotifSettings | None = None)
             bar_line = ((note.start + loose) // 4 + 1) * 4
             held += note.end > bar_line + loose
     return held
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+@pytest.mark.parametrize("chords", [None, "i VI III VII", "i VII"])
+def test_west_coast_notes_run_into_each_other_but_for_its_rests(
+    bars: int, chords: str | None
+) -> None:
+    step = MELODY_STYLES[Style.WEST_COAST].motif.grid.step
+    loose = 2 * STYLE_FEELS[Style.WEST_COAST].timing_spread
+    touching = rests = 0
+    for seed in range(100):
+        melody = generate_melody(Style.WEST_COAST, "F#", seed, bars=bars, chords=chords)
+        for note, following in pairwise(melody.clip.notes):
+            gap = following.start - note.end
+            # a rest is a dropped note or one not held over, a step or more on the grid
+            assert gap == 0 or gap >= step - loose
+            touching += gap == 0
+            rests += gap > 0
+    assert touching > 5 * rests
+
+
+def test_rejoining_closes_only_the_gaps_the_feel_opened() -> None:
+    before = [Note(60, 1, 1), Note(62, 2, 1), Note(64, 4, 1)]  # a rest before E3
+    loosened = [Note(60, 1 - F(1, 96), 1), Note(62, 2 + F(1, 96), 1), Note(64, 4 - F(1, 96), 1)]
+
+    assert _rejoined(before, loosened) == [
+        Note(60, 1 - F(1, 96), 1 + F(2, 96)),  # runs into D3 again
+        loosened[1],  # still rests before E3
+        loosened[2],
+    ]
 
 
 def test_west_coast_holds_notes_over_the_bar_line_as_a_legato_lead_does() -> None:

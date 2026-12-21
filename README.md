@@ -217,7 +217,7 @@ Melodies come in five of the drum styles: boom bap, trap, drill, lo-fi and West 
 | `trap` | harmonic minor, Phrygian | High: octave 4 | Half time, like the drums: 8ths, about 3 or 4 notes a bar, many repeated and short | Straight |
 | `drill` | minor, harmonic minor | Mid, over a tenth | Half time: quarter-note triplets, about 3 notes a bar, leaps of up to an octave | Straight |
 | `lofi` | Dorian, major | Mid | Unhurried 8ths, about 3 or 4 notes a bar, held, moving through the chord | Loose like the drums |
-| `west-coast` | minor pentatonic, Dorian | High: octave 4 | G-funk's lead: 8ths, about 2 or 3 notes a bar, each held until the next, even over the bar line | A little loose, like the drums |
+| `west-coast` | minor pentatonic, Dorian | High: octave 4 | G-funk's lead: 8ths, about 2 or 3 notes a bar, each held into the next, even over the bar line, but for a rest now and then | A little loose, like the drums |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
 The seed also picks one of the style's forms, the order its four sections play in:
