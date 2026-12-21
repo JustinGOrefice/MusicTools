@@ -455,10 +455,9 @@ def test_an_octave_too_high_for_the_key_is_reported(
 @pytest.mark.parametrize(
     ("key", "chords", "message"),
     [
-        ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars: the melody plays one "
-                                        "a bar"),
-        ("F# minor pentatonic", "i Bb", "Bb has none of the notes of F# minor pentatonic for a "
-                                        "melody to play"),
+        ("F# minor", "i VI III VII iv", "5 chords do not fit in 4 bars, at one chord a bar"),
+        ("F# minor pentatonic", "i Bb",
+         "Bb has none of the notes of F# minor pentatonic to play over it"),
     ],
 )  # fmt: skip
 def test_chords_that_do_not_fit_are_reported(

@@ -34,7 +34,7 @@ def progression_in_key(chords: str | Sequence[Chord | Numeral], key: Key) -> tup
     """The chords of a progression in `key`, read from text such as "i VI III VII" or
     "F#m D A E" if need be, with numerals turned into the chords they name.
 
-    Every chord needs a note in the key, since a melody in the key plays only its notes.
+    Every chord needs a note in the key, since a part in the key plays only its notes.
     """
     progression = parse_progression(chords) if isinstance(chords, str) else tuple(chords)
     if not progression:
@@ -45,16 +45,15 @@ def progression_in_key(chords: str | Sequence[Chord | Numeral], key: Key) -> tup
     in_key = tuple(chord.in_key(key) for chord in progression)
     for chord in in_key:
         if not chord_tones(chord, key):
-            raise ValueError(f"{chord} has none of the notes of {key} for a melody to play")
+            raise ValueError(f"{chord} has none of the notes of {key} to play over it")
     return in_key
 
 
 def chords_by_bar(progression: Sequence[Chord], bars: int) -> tuple[Chord, ...]:
-    """A chord for each of `bars` bars: the progression from the start, over and over."""
+    """A chord for each of `bars` bars: the progression from the start, over and over.
+    A progression longer than `bars` is refused, as some of it would never play."""
     if len(progression) > bars:
-        raise ValueError(
-            f"{len(progression)} chords do not fit in {bars} bars: the melody plays one a bar"
-        )
+        raise ValueError(f"{len(progression)} chords do not fit in {bars} bars, at one chord a bar")
     return tuple(progression[bar % len(progression)] for bar in range(bars))
 
 

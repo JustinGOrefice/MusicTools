@@ -1,7 +1,6 @@
 """The `musictools drums` command: list the presets, show one, or generate a MIDI file."""
 
 import argparse
-from dataclasses import replace
 from pathlib import Path
 
 from musictools.command import (
@@ -13,6 +12,7 @@ from musictools.command import (
     choose_seed,
     names_folder,
     number,
+    preset_named,
     report,
     style_named,
     whole_number,
@@ -20,9 +20,9 @@ from musictools.command import (
 )
 from musictools.drums.clip import to_clip
 from musictools.drums.drum_map import GENERAL_MIDI, DrumMap, load_drum_map
-from musictools.drums.feel import STYLE_FEELS, apply_feel
+from musictools.drums.feel import play_preset
 from musictools.drums.pattern import DrumPattern, Instrument
-from musictools.drums.presets import Preset, get_preset, presets_for
+from musictools.drums.presets import Preset, pick_preset, presets_for
 from musictools.feel import MAX_SWING, STRAIGHT
 from musictools.midi import midi_bytes
 
@@ -32,13 +32,6 @@ MAX_BARS = 256
 
 _HATS = "hats"  # closed and open hats share a file when split, so the closed hat still chokes
 _NOTATION_KEY = "x hit, X accent, o ghost, . rest; | between beats, || between bars"
-
-
-def _preset(text: str) -> Preset:
-    try:
-        return get_preset(text)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def _tempo_range(preset: Preset) -> str:
@@ -122,21 +115,11 @@ def _drum_map(path: Path | None) -> DrumMap:
 
 def _generate(args: argparse.Namespace) -> int:
     seed = choose_seed(args.seed)
-    if args.preset is None:
-        choices = presets_for(args.style)
-        preset: Preset = choices[seed % len(choices)]
-    else:
-        preset = args.preset
-    feel = STYLE_FEELS[preset.style]
-    feel = replace(
-        feel,
-        swing=feel.swing if args.swing is None else args.swing,
-        rolls=feel.rolls if args.rolls is None else args.rolls,
-    )
+    preset: Preset = pick_preset(args.style, seed) if args.preset is None else args.preset
     tempo: float = preset.default_tempo if args.bpm is None else args.bpm
     try:
         drum_map = _drum_map(args.drum_map)
-        pattern = apply_feel(preset.pattern, feel, seed, args.bars)
+        pattern = play_preset(preset, seed, args.bars, swing=args.swing, rolls=args.rolls)
         target = _target(args.out, preset, seed)
         made = f"{preset.name}-{seed}"  # the clip's name says how to make it again
         files = [
@@ -170,7 +153,9 @@ def _add_show(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> 
         description="Print a preset's step notation as written, before swing or rolls.",
         epilog=f"Step notation: {_NOTATION_KEY}.",
     )
-    parser.add_argument("preset", type=_preset, help="a preset name from `musictools drums list`")
+    parser.add_argument(
+        "preset", type=preset_named, help="a preset name from `musictools drums list`"
+    )
     parser.set_defaults(run=_show)
 
 
@@ -189,7 +174,7 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
         type=style_named,
         help=f"{STYLE_NAMES}; the seed picks one of the style's presets",
     )
-    source.add_argument("--preset", type=_preset, help="a preset from `musictools drums list`")
+    source.add_argument("--preset", type=preset_named, help="a preset from `musictools drums list`")
     parser.add_argument(
         "--bars",
         type=whole_number(1, MAX_BARS),

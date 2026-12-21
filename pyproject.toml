@@ -80,6 +80,7 @@ max-complexity = 10
 "src/musictools/command.py" = ["T201"]               # prints the commands' errors
 "src/musictools/drums/feel.py" = ["S311"]            # seeded random for groove, not security
 "src/musictools/melody/**" = ["S311"]                # seeded random for melodies, not security
+"src/musictools/bass/**" = ["S311"]                  # seeded random for bass lines, not security
 
 [tool.mypy]
 python_version = "3.15"

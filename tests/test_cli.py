@@ -18,10 +18,13 @@ def test_help_lists_the_commands(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "drums     hip hop drum patterns" in out
     assert "melody    melodies in a key" in out
+    assert "bass      808 bass lines on a drum pattern's kicks" in out
 
 
 @pytest.mark.parametrize(
-    "argv", [[], ["drums"], ["melody"]], ids=["musictools", "musictools drums", "musictools melody"]
+    "argv",
+    [[], ["drums"], ["melody"], ["bass"]],
+    ids=["musictools", "musictools drums", "musictools melody", "musictools bass"],
 )
 def test_a_command_is_needed(capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
     with pytest.raises(SystemExit) as exc:

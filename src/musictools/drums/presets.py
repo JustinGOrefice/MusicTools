@@ -231,6 +231,17 @@ def get_preset(name: str) -> Preset:
     raise ValueError(f"unknown preset {name!r}; choose one of: {choices}")
 
 
+def pick_preset(style: Style, seed: int) -> Preset:
+    """The preset of `style` that `seed` picks, as `drums generate --style` does: the
+    seed's place in the style's presets, counted round."""
+    if not isinstance(style, Style):
+        raise TypeError(f"style must be a Style, such as Style.TRAP, not {style!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise TypeError(f"seed must be an int, not {seed!r}")
+    choices = presets_for(style)
+    return choices[seed % len(choices)]
+
+
 def presets_for(style: Style | str | None = None) -> tuple[Preset, ...]:
     """The presets of one style, given as a Style or its name, or every preset."""
     if style is None:

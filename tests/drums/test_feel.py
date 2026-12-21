@@ -23,6 +23,7 @@ from musictools.drums import (
     get_preset,
     nudge,
     parse_pattern,
+    play_preset,
     repeat,
     rolls,
     swing,
@@ -319,3 +320,20 @@ def test_each_style_has_a_sensible_default_feel() -> None:
     assert lofi.swing >= boom_bap.swing
     assert lofi.timing_spread > boom_bap.timing_spread
     assert all(s < b for s, b in zip(lofi.levels, boom_bap.levels, strict=True))
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.name)
+def test_play_preset_plays_it_with_its_styles_feel(preset: Preset) -> None:
+    feel = STYLE_FEELS[preset.style]
+
+    assert play_preset(preset, 3) == apply_feel(preset.pattern, feel, 3)
+    assert play_preset(preset, 3, 8) == apply_feel(preset.pattern, feel, 3, 8)
+
+
+def test_play_preset_takes_swing_and_rolls_in_place_of_the_styles() -> None:
+    preset = get_preset("boom-bap-classic")
+    feel = Feel(swing=66, levels=STYLE_FEELS[Style.BOOM_BAP].levels, velocity_spread=8,
+                timing_spread=Fraction(1, 96), rolls=0.5)  # fmt: skip
+
+    assert play_preset(preset, 4, 4, swing=66, rolls=0.5) == apply_feel(preset.pattern, feel, 4, 4)
+    assert play_preset(preset, 4, 4, swing=66, rolls=0.5) != play_preset(preset, 4, 4)
