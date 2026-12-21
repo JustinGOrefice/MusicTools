@@ -59,6 +59,8 @@ def test_a_range_outside_midi_is_refused(octave: int, message: str) -> None:
         ({"leaps": 0.6, "repeats": 0.6}, ValueError, "add up to at most 1, not 1.2"),
         ({"leaps": 0.5, "arpeggio": 0.6}, ValueError, "leaps, repeats and arpeggio must add"),
         ({"staccato": 2}, ValueError, "staccato must be from 0 to 1"),
+        ({"legato": 1}, TypeError, "legato must be True or False, not 1"),
+        ({"legato": "yes"}, TypeError, "legato must be True or False"),
     ],
 )
 def test_bad_settings_are_refused(
@@ -78,3 +80,8 @@ def test_every_move_can_be_given_away() -> None:
     settings = MotifSettings(leaps=0.25, repeats=0.25, arpeggio=0.5)
 
     assert generate_motif(F_SHARP_MINOR, 1, settings).notes
+
+
+def test_notes_stop_at_the_end_of_their_section_unless_legato() -> None:
+    assert MotifSettings().legato is False
+    assert MotifSettings(legato=True).legato is True

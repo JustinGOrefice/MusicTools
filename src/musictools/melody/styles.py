@@ -101,6 +101,22 @@ MELODY_STYLES = {
         ),
         forms=(Form.AA1AA2, Form.ABAB),
     ),
+    # G-funk: a high, sustained synth lead over the funk bass. Few notes, on 8ths, each
+    # held until the next and over the bar line, rarely repeated; loosened like the
+    # drums. The lead often answers itself, as call and response.
+    Style.WEST_COAST: MelodyStyle(
+        scales=(MINOR_PENTATONIC, DORIAN),
+        motif=MotifSettings(
+            grid=Grid.EIGHTH,
+            octave=4,
+            density=0.25,
+            syncopation=0.35,
+            repeats=0.1,
+            staccato=0,
+            legato=True,
+        ),
+        forms=(Form.ABAB, Form.AA1AA2),
+    ),
 }
 """Each style's melody settings."""
 

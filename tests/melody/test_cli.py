@@ -400,7 +400,7 @@ def test_generate_reports_a_folder_it_cannot_make(
         (
             "--style",
             "dubstep",
-            "unknown style 'dubstep'; choose one of: boom-bap, trap, drill, lofi\n",
+            "unknown style 'dubstep'; choose one of: boom-bap, trap, drill, lofi, west-coast\n",
         ),
         (
             "--style",

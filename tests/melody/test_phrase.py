@@ -9,9 +9,13 @@ from musictools.melody import (
     Form,
     Grid,
     MotifSettings,
+    chord_tones,
+    chords_by_bar,
     generate_motif,
     generate_phrase,
     home_pitch_classes,
+    progression_in_key,
+    strong_beats,
 )
 from musictools.melody.phrase import (
     VARIATION_ROOM,
@@ -21,6 +25,7 @@ from musictools.melody.phrase import (
     _candidates,
     _Context,
     _drop,
+    _held_over,
     _move,
     _new_ending,
     _octave,
@@ -44,15 +49,22 @@ SETTINGS = {
     "8ths": MotifSettings(grid=Grid.EIGHTH, arpeggio=0.5, staccato=0.5),
     "busy and arpeggiated": MotifSettings(density=0.9, arpeggio=0.6, span=7),
     "sparse and wide": MotifSettings(density=0.1, octave=5, span=24, staccato=1),
+    "legato": MotifSettings(grid=Grid.EIGHTH, density=0.25, staccato=0, legato=True),
 }
 
 
 def sections(clip: Clip) -> list[Section]:
-    """The phrase's four sections, each timed from its own start."""
+    """The phrase's four sections, each timed from its own start, as they were made: a
+    note held over into the next section is cut at the end of its own."""
     length = clip.length / 4
     return [
         tuple(
-            Note(note.pitch, note.start - index * length, note.duration, note.velocity)
+            Note(
+                note.pitch,
+                note.start - index * length,
+                min(note.end, (index + 1) * length) - note.start,
+                note.velocity,
+            )
             for note in clip.notes
             if index * length <= note.start < (index + 1) * length
         )
@@ -429,3 +441,80 @@ def test_building_a_phrase_needs_a_chord_for_each_bar(chords: int) -> None:
             Random(1), F_SHARP_MINOR, Form.AAAB, 4, MotifSettings(),
             chords=[Chord.parse("F#m")] * chords,
         )  # fmt: skip
+
+
+# Legato
+
+
+def test_legato_holds_a_note_that_ends_with_its_section_until_the_next_starts() -> None:
+    notes = [Note(60, 0, 2), Note(62, 2, 2), Note(64, 5, 3), Note(65, 8, 1), Note(67, 10, 2)]
+
+    assert _held_over(notes, F(4)) == [
+        Note(60, 0, 2),  # ends inside its section
+        Note(62, 2, 3),  # held over to E3, which starts after the bar line
+        Note(64, 5, 3),  # F3 starts as it ends
+        Note(65, 8, 1),  # a rest inside its section stays
+        Note(67, 10, 2),  # the last note stays
+    ]
+
+
+@pytest.mark.parametrize(
+    ("notes", "tones", "held"),
+    [
+        # F#m then E share no note: held from beat 3, F#3 could not fit both
+        ((Note(66, 2, 2), Note(64, 6, 2)), ({6, 9, 1}, {4, 8, 11}), Note(66, 2, 2)),
+        # pushed past beat 3, it sounds over E's beat 1 alone, and can fit it
+        ((Note(66, 3, 1), Note(64, 6, 2)), ({6, 9, 1}, {4, 8, 11}), Note(66, 3, 3)),
+        # F#m then D share F# and A
+        ((Note(66, 2, 2), Note(62, 6, 2)), ({6, 9, 1}, {2, 6, 9}), Note(66, 2, 4)),
+    ],
+)
+def test_over_chords_legato_holds_a_note_over_only_where_one_note_fits_them_all(
+    notes: tuple[Note, Note], tones: tuple[set[int], set[int]], held: Note
+) -> None:
+    by_bar = [frozenset(chord) for chord in tones]
+
+    assert _held_over(notes, F(4), by_bar) == [held, notes[1]]
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_legato_changes_only_the_notes_that_end_with_their_section(bars: int) -> None:
+    settings = SETTINGS["legato"]
+    held = 0
+    for seed in SEEDS:
+        plain = generate_phrase(
+            F_SHARP_MINOR, seed, bars=bars, settings=replace(settings, legato=False)
+        )
+        tied = generate_phrase(F_SHARP_MINOR, seed, bars=bars, settings=settings)
+        following = [*(note.start for note in plain.notes[1:]), None]
+        length = plain.length / 4
+
+        assert [(n.pitch, n.start, n.velocity) for n in tied.notes] == [
+            (n.pitch, n.start, n.velocity) for n in plain.notes
+        ]
+        for before, after, next_start in zip(plain.notes, tied.notes, following, strict=True):
+            if next_start is not None and before.end % length == 0:
+                assert after.end == next_start
+                held += after.end > before.end
+            else:
+                assert after == before
+    assert held > len(SEEDS)  # most phrases hold a note over, many more than one
+
+
+@pytest.mark.parametrize("chords", ["i VII", "i VI III VII", "iv V i VII"])
+def test_over_chords_a_note_held_over_fits_every_chord_it_sounds_over(chords: str) -> None:
+    settings = SETTINGS["legato"]
+    held = 0
+    for bars in (4, 8):
+        progression = chords_by_bar(progression_in_key(chords, F_SHARP_MINOR), bars)
+        by_bar = [chord_tones(chord, F_SHARP_MINOR) for chord in progression]
+        length = F(bars)  # a section is a quarter of the phrase
+        for seed in SEEDS:
+            clip = generate_phrase(F_SHARP_MINOR, seed, bars=bars, settings=settings, chords=chords)
+            for note in clip.notes:
+                if note.end <= (note.start // length + 1) * length:
+                    continue  # inside its section
+                held += 1
+                under = [by_bar[beat // 4] for beat in strong_beats(note)]
+                assert note.pitch % 12 in frozenset.intersection(*under)
+    assert held > len(SEEDS)

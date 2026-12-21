@@ -33,15 +33,18 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_the_four_first_styles_have_melody_settings() -> None:
-    # The styles #15 added are drum styles; melodies do not come in them yet.
-    assert list(MELODY_STYLES) == [Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI]
-    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi"
+def test_the_four_first_styles_and_west_coast_have_melody_settings() -> None:
+    # The other styles #15 added are drum styles; melodies do not come in them yet.
+    assert list(MELODY_STYLES) == [
+        Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST
+    ]  # fmt: skip
+    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast"
 
 
 @pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
 def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    message = f"melodies have no {style} style; choose one of: boom-bap, trap, drill, lofi$"
+    names = "boom-bap, trap, drill, lofi, west-coast"
+    message = f"melodies have no {style} style; choose one of: {names}$"
     with pytest.raises(ValueError, match=message):
         generate_melody(style, "F# minor", 1)
 
@@ -53,6 +56,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.BOOM_BAP, {DORIAN, MINOR_PENTATONIC}),
         (Style.DRILL, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.LOFI, {DORIAN, MAJOR}),
+        (Style.WEST_COAST, {MINOR_PENTATONIC, DORIAN}),
     ],
 )
 def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
@@ -73,9 +77,14 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
 
 @pytest.mark.parametrize(
     ("style", "grid"),
-    [(Style.TRAP, Grid.EIGHTH), (Style.DRILL, Grid.QUARTER_TRIPLET), (Style.LOFI, Grid.EIGHTH)],
+    [
+        (Style.TRAP, Grid.EIGHTH),
+        (Style.DRILL, Grid.QUARTER_TRIPLET),
+        (Style.LOFI, Grid.EIGHTH),
+        (Style.WEST_COAST, Grid.EIGHTH),
+    ],
 )
-def test_trap_drill_and_lofi_move_slower_than_boom_bap(style: Style, grid: Grid) -> None:
+def test_every_style_but_boom_bap_moves_slower_than_it(style: Style, grid: Grid) -> None:
     settings = MELODY_STYLES[style].motif
 
     assert settings.grid is grid
@@ -92,6 +101,51 @@ def test_drill_leaps_wider_on_triplets() -> None:
 
 def test_lofi_moves_like_an_arpeggio() -> None:
     assert MELODY_STYLES[Style.LOFI].motif.arpeggio >= 0.5
+
+
+def test_west_coast_is_high_sparse_and_held_like_a_lead() -> None:
+    west_coast = MELODY_STYLES[Style.WEST_COAST].motif
+    others = [style.motif for name, style in MELODY_STYLES.items() if name is not Style.WEST_COAST]
+
+    assert west_coast.octave == MELODY_STYLES[Style.TRAP].motif.octave
+    assert west_coast.octave > MELODY_STYLES[Style.BOOM_BAP].motif.octave
+    assert all(notes_a_bar(west_coast) < notes_a_bar(other) for other in others)
+    assert west_coast.repeats < DEFAULT.repeats
+    assert west_coast.staccato == 0
+    assert west_coast.legato
+    assert not any(other.legato for other in others)
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_west_coast_holds_its_notes_longer_than_the_first_four_styles(bars: int) -> None:
+    def mean_length(style: Style) -> Fraction:
+        melodies = [generate_melody(style, "F#", seed, bars=bars) for seed in SEEDS]
+        notes = [note for melody in melodies for note in melody.clip.notes]
+        return sum((note.duration for note in notes), F(0)) / len(notes)
+
+    west_coast = mean_length(Style.WEST_COAST)
+    for style in (Style.BOOM_BAP, Style.TRAP, Style.DRILL, Style.LOFI):
+        assert west_coast > mean_length(style)
+
+
+def notes_over_the_bar_line(style: Style, settings: MotifSettings | None = None) -> int:
+    """How many notes of the style's 4-bar melodies are held over a bar line, give or take
+    the drums' loose timing, which moves a note's start and end together."""
+    loose = STYLE_FEELS[style].timing_spread
+    held = 0
+    for seed in SEEDS:
+        for note in generate_melody(style, "F#", seed, settings=settings).clip.notes:
+            bar_line = ((note.start + loose) // 4 + 1) * 4
+            held += note.end > bar_line + loose
+    return held
+
+
+def test_west_coast_holds_notes_over_the_bar_line_as_a_legato_lead_does() -> None:
+    settings = MELODY_STYLES[Style.WEST_COAST].motif
+
+    assert notes_over_the_bar_line(Style.WEST_COAST) > len(SEEDS)  # about 2 a melody
+    # a 4-bar melody's sections are a bar each, and without legato a note stops at the end
+    assert notes_over_the_bar_line(Style.WEST_COAST, replace(settings, legato=False)) == 0
 
 
 @pytest.mark.parametrize("bars", [4, 8])
@@ -167,8 +221,8 @@ def swung_16ths(style: Style) -> list[int]:
     return places
 
 
-@pytest.mark.parametrize("style", [Style.BOOM_BAP, Style.LOFI])
-def test_boom_bap_and_lofi_play_on_their_drums_swung_grid(style: Style) -> None:
+@pytest.mark.parametrize("style", [Style.BOOM_BAP, Style.LOFI, Style.WEST_COAST])
+def test_the_swung_styles_play_on_their_drums_swung_grid(style: Style) -> None:
     assert swung_16ths(style)
 
 
@@ -178,12 +232,16 @@ def test_boom_bap_swings_its_off_beat_16ths() -> None:
     assert sum(off_beat) > 100  # the swung 16ths, which differ from straight ones
 
 
-def test_lofi_moves_in_8ths_give_or_take_its_loose_timing() -> None:
-    loose = 2 * STYLE_FEELS[Style.LOFI].timing_spread
+@pytest.mark.parametrize("style", [Style.LOFI, Style.WEST_COAST])
+def test_lofi_and_west_coast_move_in_8ths_give_or_take_their_loose_timing(style: Style) -> None:
+    loose = 2 * STYLE_FEELS[style].timing_spread
+    loosened = False
     for seed in SEEDS:
-        starts = [note.start for note in generate_melody(Style.LOFI, "A", seed).clip.notes]
+        starts = [note.start for note in generate_melody(style, "A", seed).clip.notes]
 
         assert all(b - a >= F(1, 2) - loose for a, b in pairwise(starts))
+        loosened |= any((start * 2).denominator != 1 for start in starts)
+    assert loosened  # off the grid, as the drums are
 
 
 def test_a_tonic_and_the_key_its_seed_picks_make_the_same_melody() -> None:
