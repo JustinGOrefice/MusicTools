@@ -28,7 +28,7 @@ from musictools.midi import midi_bytes
 from musictools.theory import pitch_name
 
 DEFAULT_BARS = 4
-"""A 4-bar phrase, so the last bar gets a fill."""
+"""A 4-bar phrase, so the last bar gets a fill in every style but Jersey club."""
 MAX_BARS = 256
 
 _HATS = "hats"  # closed and open hats share a file when split, so the closed hat still chokes
@@ -206,7 +206,10 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
         "--bars",
         type=whole_number(1, MAX_BARS),
         default=DEFAULT_BARS,
-        help=f"length in bars; every 4th bar gets a fill (default {DEFAULT_BARS})",
+        help=(
+            f"length in bars; every 4th bar gets a fill, but in jersey-club "
+            f"(default {DEFAULT_BARS})"
+        ),
     )
     parser.add_argument(
         "--bpm",

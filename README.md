@@ -34,7 +34,8 @@ uv run musictools drums generate --preset boom-bap-classic --swing 62 --out bap.
 ```
 
 `generate` starts from a preset and plays it with its style's feel. It loops the preset
-to the length you ask for and varies the last bar of every 4 with a fill. Then, as the
+to the length you ask for and, in every style but Jersey club, varies the last bar of
+every 4 with a fill. Then, as the
 style calls for, it varies the velocities, rolls the hats, swings, and loosens the timing.
 The seed decides every random choice, so the same seed and options always give the same
 file. Without `--seed`, a new seed is chosen and printed. The file is named after the
@@ -361,7 +362,7 @@ sorts beside `trap-sparse-kick-7.mid`. So does the track inside it, even with `-
 | --- | --- | --- | --- |
 | `boom-bap` | 80% | 40%: short and punchy | Often, by fifths and steps |
 | `trap` | 90% | 80% | Rarely, mostly octave jumps |
-| `drill` | 85% | 90% | Most often, mostly steps |
+| `drill` | 85% | 90% | Often, mostly steps |
 | `lofi` | 70% | 70% | Often, mostly to the fifth |
 | `west-coast` | 90% | 70% | Most often of all, by octaves and steps, like a funk bass |
 | `crunk` | 95% | 70% | Rarely, and then by octave jumps or to the fifth, never by step |

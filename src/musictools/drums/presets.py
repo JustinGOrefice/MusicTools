@@ -270,8 +270,9 @@ PRESETS = (
         open-hat  ....|....|....|....||....|....|....|....||....|....|....|....||....|....|....|..x.
         """,
     ),
-    # Crunk: a stripped-down drum machine loop in full time. 808 claps on 2 and 4 stand in
-    # for the snare, two or three booming kicks a bar, and busy straight hats.
+    # Crunk: a stripped-down drum machine loop in full time. 808 claps on 2 and 4 carry the
+    # backbeat, alone or over a snare, with two or three booming kicks a bar and busy
+    # straight hats.
     _preset(
         "crunk-sixteenth-hats",
         Style.CRUNK,
@@ -342,9 +343,9 @@ PRESETS = (
         cowbell   ...x|....|...x|....||...x|....|...x|.x..||...x|....|...x|....||...x|....|...x|....
         """,
     ),
-    # New Orleans bounce: fast and in full time, a busy, syncopated kick on the 8th-note
-    # grid, the backbeat on 2 and 4, handclaps on every 8th, a looping cowbell and snare
-    # rolls into the next section.
+    # New Orleans bounce: fast and in full time, a busy, syncopated kick, the backbeat on
+    # 2 and 4, handclaps on every 8th, a looping cowbell and snare rolls into the next
+    # section.
     _preset(
         "bounce-eighth-claps",
         Style.BOUNCE,

@@ -303,6 +303,19 @@ def test_electro_plays_a_preset_as_written_like_an_808(preset: Preset) -> None:
         assert apply_feel(preset.pattern, STYLE_FEELS[Style.ELECTRO], seed) == preset.pattern
 
 
+@pytest.mark.parametrize("preset", presets_for(Style.ELECTRO), ids=lambda p: p.name)
+def test_electro_fills_stay_at_the_808s_two_levels(preset: Preset) -> None:
+    velocities = {
+        hit.velocity
+        for seed in range(30)
+        for bars in (4, 8)
+        for _, hits in play_preset(preset, seed, bars).tracks
+        for hit in hits
+    }
+
+    assert velocities == {NORMAL, ACCENT}
+
+
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
 @pytest.mark.parametrize("style", list(Style))
 def test_feels_keep_hits_inside_the_pattern_and_velocities_valid(
@@ -343,10 +356,12 @@ def test_the_styles_from_15_have_the_feels_their_grooves_need() -> None:
     assert west_coast.rolls == bounce.rolls == 0  # bounce writes its rolls into the pattern
     assert crunk.swing == jersey_club.swing == 50
     assert crunk.timing_spread == memphis.timing_spread == jersey_club.timing_spread == 0
+    assert 50 < memphis.swing < boom_bap.swing
     assert 0 < memphis.rolls < drill.rolls
     assert 0 < crunk.rolls < trap.rolls
     assert 50 < bounce.swing < boom_bap.swing
-    assert electro == Feel()  # the 808 itself: straight, on the grid, two levels
+    # the 808 itself: straight, on the grid, at two levels, normal and accent
+    assert electro == Feel(levels=(NORMAL, NORMAL, ACCENT))
     assert not jersey_club.fills
 
 

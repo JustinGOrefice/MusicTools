@@ -324,12 +324,17 @@ def test_each_style_moves_most_the_way_it_favours(style: Style, favoured: str) -
     assert shares[favoured] > 0.42  # 0.45 for Memphis to 0.71 for crunk; a third if even
 
 
-@pytest.mark.parametrize(("style", "rarest"), [
-    (Style.BOOM_BAP, "octave"), (Style.WEST_COAST, "fifth"), (Style.BOUNCE, "step"),
+@pytest.mark.parametrize(("style", "favoured", "rarest"), [
+    (Style.BOOM_BAP, ("fifth", "step"), "octave"),
+    (Style.WEST_COAST, ("octave", "step"), "fifth"),
+    (Style.BOUNCE, ("octave", "fifth"), "step"),
 ])  # fmt: skip
-def test_styles_that_favour_two_moves_rarely_make_the_third(style: Style, rarest: str) -> None:
+def test_styles_that_favour_two_moves_make_both_and_rarely_the_third(
+    style: Style, favoured: tuple[str, str], rarest: str
+) -> None:
     kinds = moves_in(style)
 
+    assert min(kinds.count(kind) for kind in favoured) / len(kinds) > 0.3  # 0.33 to 0.44
     assert kinds.count(rarest) / len(kinds) < 0.27  # 0.17 to 0.20; a third if all were even
 
 

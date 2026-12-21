@@ -123,7 +123,8 @@ root, trap held with octave jumps, drill held longest, moving by steps, and lo-f
 sparser, falling to the fifth.
 
 West Coast plays a funk line, held and moving most, by octaves and steps. Crunk plays
-on nearly every kick and leaves the root only to jump an octave. Memphis holds a few
+on nearly every kick and leaves the root rarely, to jump an octave or to the fifth, never
+by step. Memphis holds a few
 long notes, now and then an octave up. Bounce is short and punchy, moving to the fifth
 and the octave. Electro is a staccato synth line jumping octaves. Jersey club plays short
 notes on most of its five kicks, now and then to the fifth."""
