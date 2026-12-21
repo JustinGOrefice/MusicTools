@@ -2,12 +2,13 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import replace
 from fractions import Fraction
+from functools import cache
 from itertools import pairwise, product
 from statistics import mean
 
 import pytest
 
-from musictools.drums import STYLE_FEELS, Style
+from musictools.drums import STYLE_FEELS, Style, presets_for
 from musictools.feel import swing_time
 from musictools.melody import (
     MELODY_STYLE_NAMES,
@@ -39,18 +40,20 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_the_four_first_styles_west_coast_crunk_memphis_and_bounce_have_melody_settings() -> None:
-    # The other styles #15 added are drum styles; melodies do not come in them yet.
+def test_melodies_come_in_the_four_first_styles_and_five_of_the_newer_ones() -> None:
+    # Jersey club, the last of the styles #15 added, is a drum style; no melody comes in it yet.
     assert list(MELODY_STYLES) == [
         Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.CRUNK,
-        Style.MEMPHIS, Style.BOUNCE,
+        Style.MEMPHIS, Style.BOUNCE, Style.ELECTRO,
     ]  # fmt: skip
-    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce"
+    assert MELODY_STYLE_NAMES == (
+        "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro"
+    )
 
 
 @pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
 def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce"
+    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro"
     message = f"melodies have no {style} style; choose one of: {names}$"
     with pytest.raises(ValueError, match=message):
         generate_melody(style, "F# minor", 1)
@@ -67,6 +70,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.CRUNK, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.MEMPHIS, {PHRYGIAN, NATURAL_MINOR}),
         (Style.BOUNCE, {MINOR_PENTATONIC, NATURAL_MINOR}),
+        (Style.ELECTRO, {NATURAL_MINOR, PHRYGIAN}),
     ],
 )
 def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
@@ -96,10 +100,11 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
         (Style.MEMPHIS, Grid.EIGHTH),
     ],
 )
-def test_every_style_but_boom_bap_and_bounce_moves_slower_than_boom_bap(
+def test_every_style_but_bounce_and_electro_moves_slower_than_boom_bap(
     style: Style, grid: Grid
 ) -> None:
-    # bounce starts as many notes a bar as boom bap, on twice the share of half the steps
+    # bounce starts as many notes a bar as boom bap, on twice the share of half the steps,
+    # and electro more, on 16ths
     settings = MELODY_STYLES[style].motif
 
     assert settings.grid is grid
@@ -384,6 +389,88 @@ def test_bounce_strikes_shorter_notes_than_trap_lofi_and_west_coast(bars: int) -
         assert bounce < mean_length(style, bars)
 
 
+def test_electro_is_a_busy_riff_cut_short_in_full_time() -> None:
+    electro = MELODY_STYLES[Style.ELECTRO]
+    riff, boom_bap = electro.motif, MELODY_STYLES[Style.BOOM_BAP].motif
+
+    assert riff.grid is Grid.SIXTEENTH
+    assert notes_a_bar(riff) > notes_a_bar(boom_bap)
+    assert riff.syncopation == 0.5  # every step as likely as the next, as on a step sequencer
+    assert riff.staccato == 1  # every note cut short, as a sequencer's gate cuts it
+    assert riff.arpeggio > 0  # moves through the chord, as an arpeggiated riff does
+    assert riff.octave == boom_bap.octave < MELODY_STYLES[Style.TRAP].motif.octave  # mid
+    assert set(electro.forms) == {Form.AAAB, Form.AA1AA2}
+    assert not any(preset.half_time for preset in presets_for(Style.ELECTRO))  # full time
+
+
+@cache
+def electro_melodies(bars: int, chords: str | None = None) -> tuple[Melody, ...]:
+    return tuple(
+        generate_melody(Style.ELECTRO, "F#", seed, bars=bars, chords=chords) for seed in range(100)
+    )
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_electro_plays_busy_16ths_with_every_step_alike(bars: int) -> None:
+    notes = [note for melody in electro_melodies(bars) for note in melody.clip.notes]
+    off_the_8ths = [note for note in notes if note.start % F(1, 2) == F(1, 4)]
+
+    assert 7 < len(notes) / (100 * bars) < 9  # about 8 a bar
+    # the e and a of each beat, half the steps, which 8ths and triplets have no step on
+    assert len(off_the_8ths) > 0.4 * len(notes)
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+@pytest.mark.parametrize("chords", [None, "i VI III VII"])
+def test_electro_cuts_its_notes_short_as_a_sequencers_gate_does(
+    bars: int, chords: str | None
+) -> None:
+    pairs = rests = notes = short = 0
+    for melody in electro_melodies(bars, chords):
+        section = melody.clip.length / 4
+        for note, following in pairwise(melody.clip.notes):
+            rest = following.start > note.end
+            # every note of the motif, the first section, stops before the next starts
+            assert rest or note.start >= section
+            pairs += 1
+            rests += rest
+        notes += len(melody.clip.notes)
+        short += sum(note.duration <= F(1, 4) for note in melody.clip.notes)
+    # a note a variation adds, or one cut off where a new ending starts, can run into the next
+    assert rests > 0.95 * pairs  # measured 98-99%
+    assert short > 0.8 * notes  # at most a 16th long; measured 86%
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_an_electro_riff_loops_exactly_without_chords(bars: int) -> None:
+    looped = 0
+    for melody in electro_melodies(bars):
+        if melody.form is not Form.AAAB:
+            continue
+        length = melody.clip.length / 4
+        first, second, third = (
+            [
+                (note.pitch, note.start - index * length, note.duration, note.velocity)
+                for note in melody.clip.notes
+                if index * length <= note.start < (index + 1) * length
+            ]
+            for index in range(3)
+        )
+        assert first == second == third
+        looped += 1
+    assert looped > 30  # about half the seeds choose AAAB
+
+
+def test_electro_sits_mid_between_the_tonic_in_octave_3_and_an_octave_up() -> None:
+    above = [
+        mean(note.pitch for note in melody.clip.notes) - melody.key.pitch(0, 3)
+        for bars in (4, 8)
+        for melody in electro_melodies(bars)
+    ]
+
+    assert 0 < mean(above) < 12  # measured 5.4 to 5.6 semitones above the tonic
+
+
 @pytest.mark.parametrize("bars", [4, 8])
 @pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int) -> None:
@@ -447,6 +534,7 @@ def test_the_same_seed_gives_the_same_melody() -> None:
 
 
 @pytest.mark.parametrize("bars", [4, 8])
+@pytest.mark.parametrize("chords", [None, "i VI III VII"])
 @pytest.mark.parametrize(
     ("style", "step"),
     [
@@ -455,17 +543,18 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         (Style.CRUNK, F(1, 4)),
         (Style.MEMPHIS, F(1, 2)),
         (Style.BOUNCE, F(1, 2)),
+        (Style.ELECTRO, F(1, 4)),
     ],
 )
 def test_these_styles_start_every_note_on_their_grid(
-    style: Style, step: Fraction, bars: int
+    style: Style, step: Fraction, bars: int, chords: str | None
 ) -> None:
-    # trap, drill and crunk are straight; Memphis's and bounce's drums swing lightly, which
-    # moves only 16ths, and no note of theirs starts on one
+    # trap, drill, crunk and electro are straight; Memphis's and bounce's drums swing
+    # lightly, which moves only 16ths, and no note of theirs starts on one
     for seed in SEEDS:
-        starts = [note.start for note in generate_melody(style, "C", seed, bars=bars).clip.notes]
+        melody = generate_melody(style, "C", seed, bars=bars, chords=chords)
 
-        assert all((start / step).denominator == 1 for start in starts)
+        assert all((note.start / step).denominator == 1 for note in melody.clip.notes)
 
 
 def swung_16ths(style: Style) -> list[int]:

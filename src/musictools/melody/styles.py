@@ -174,6 +174,25 @@ MELODY_STYLES = {
         ),
         forms=(Form.AAAB, Form.ABAB),
     ),
+    # Electro and old-school 808 rap: a synth riff as a step sequencer clocked by the drum
+    # machine plays it. Machine-straight 16ths in full time, every step as likely as the
+    # next, every note cut short; a few pitches, repeated, stepped or moving through the
+    # chord, in minor or Phrygian. The riff loops, or comes back moved up or down or with a
+    # note changed.
+    Style.ELECTRO: MelodyStyle(
+        scales=(NATURAL_MINOR, PHRYGIAN),
+        motif=MotifSettings(
+            grid=Grid.SIXTEENTH,
+            octave=3,
+            density=0.5,
+            syncopation=0.5,
+            leaps=0.1,
+            repeats=0.3,
+            arpeggio=0.3,
+            staccato=1,
+        ),
+        forms=(Form.AAAB, Form.AA1AA2),
+    ),
 }
 """Each style's melody settings."""
 

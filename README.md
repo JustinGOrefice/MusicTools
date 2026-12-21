@@ -174,7 +174,7 @@ even when the style chose the scale from a tonic alone.
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
-| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast`, `crunk`, `memphis` or `bounce`: the register, rhythm, forms and feel |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast`, `crunk`, `memphis`, `bounce` or `electro`: the register, rhythm, forms and feel |
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
@@ -208,9 +208,9 @@ again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
 
-Melodies come in eight of the drum styles: boom bap, trap, drill, lo-fi, West Coast,
-crunk, Memphis and bounce. `--style` refuses the others, which have drums and 808 lines
-but no melody style yet.
+Melodies come in nine of the drum styles: boom bap, trap, drill, lo-fi, West Coast,
+crunk, Memphis, bounce and electro. `--style` refuses the other, which has drums and
+808 lines but no melody style yet.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -222,15 +222,16 @@ but no melody style yet.
 | `crunk` | minor, harmonic minor | Mid: the tonic in octave 3 | A riff on 16ths, about 4 notes a bar, many short or repeated, in the same rhythm every bar but for a turnaround or a variation or two | Straight, like the drums |
 | `memphis` | Phrygian, minor | Mid: octave 3, from the tonic up to the minor sixth; further over `--chords` | Half time: 8ths, about 3 notes a bar, short and often repeated; one riff three times, then with a new ending | Swung with the drums (54%), which moves only 16ths: notes start on straight 8ths |
 | `bounce` | minor pentatonic, minor | High: octave 4 | A looping bell arpeggio: 8ths, about 6 notes a bar, short, running up and down through the chord | Straight: the drums' light swing moves only 16ths |
+| `electro` | minor, Phrygian | Mid: the tonic in octave 3 | A sequenced riff: 16ths in full time, about 8 notes a bar, any step as likely as the beat, nearly every note cut short | Straight and on the grid, like the drums |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
 The seed also picks one of the style's forms, the order its four sections play in:
 
 | Form | Plays | Styles |
 | --- | --- | --- |
-| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, crunk, Memphis, bounce |
+| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, crunk, Memphis, bounce, electro |
 | `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast, bounce |
-| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast, crunk |
+| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast, crunk, electro |
 
 A variation moves the motif up or down a scale step or two, or an octave, or leaves a
 note out or adds one. A melody in no style can have any form.
@@ -258,10 +259,10 @@ sections are a bar long, so there it makes no difference.
 $ uv run musictools melody scales
 SCALE             IN C               STYLES
 major             C D E F G A B      lofi
-minor             C D Eb F G Ab Bb   drill, crunk, memphis, bounce
+minor             C D Eb F G Ab Bb   drill, crunk, memphis, bounce, electro
 harmonic minor    C D Eb F G Ab B    trap, drill, crunk
 dorian            C D Eb F G A Bb    boom-bap, lofi, west-coast
-phrygian          C Db Eb F G Ab Bb  trap, memphis
+phrygian          C Db Eb F G Ab Bb  trap, memphis, electro
 minor pentatonic  C Eb F G Bb        boom-bap, west-coast, bounce
 major pentatonic  C D E G A
 blues             C Eb F Gb G Bb
@@ -335,6 +336,10 @@ none.
 For a crunk riff, play a crunk melody on a loud, bright synth lead in mono, such as a
 detuned saw preset from Synth Lead, with a short release. The notes' lengths then decide
 which notes stab and which ring on.
+
+An electro riff's notes are short, as a step sequencer's gate makes them: about half last
+a 32nd note, 65 ms at the style's 115 BPM. Play it on a synth with a fast attack, such as
+a pluck or a short lead. On a pad with a slow attack, the shortest notes may barely sound.
 
 ## 808 bass lines
 
