@@ -82,6 +82,6 @@ def test_every_move_can_be_given_away() -> None:
     assert generate_motif(F_SHARP_MINOR, 1, settings).notes
 
 
-def test_notes_stop_at_the_end_of_their_section_unless_legato() -> None:
+def test_legato_is_off_by_default() -> None:
     assert MotifSettings().legato is False
     assert MotifSettings(legato=True).legato is True

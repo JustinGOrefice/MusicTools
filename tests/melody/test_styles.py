@@ -1,6 +1,7 @@
+import hashlib
 from dataclasses import replace
 from fractions import Fraction
-from itertools import pairwise
+from itertools import pairwise, product
 
 import pytest
 
@@ -153,7 +154,8 @@ def test_west_coast_notes_run_into_each_other_but_for_its_rests(
         melody = generate_melody(Style.WEST_COAST, "F#", seed, bars=bars, chords=chords)
         for note, following in pairwise(melody.clip.notes):
             gap = following.start - note.end
-            # a rest is a dropped note or one not held over, a step or more on the grid
+            # a rest is where a variation drops a note, a new ending starts late or the
+            # chords block a hold: a step or more on the grid
             assert gap == 0 or gap >= step - loose
             touching += gap == 0
             rests += gap > 0
@@ -216,6 +218,19 @@ def test_a_key_overrides_the_styles_scale(style: Style) -> None:
 
         assert melody.key == Key.parse("C major")
         assert all(note.pitch in melody.key for note in melody.clip.notes)
+
+
+def test_a_known_set_of_melodies_comes_out_the_same_in_every_run() -> None:
+    # pinned from main before West Coast was added, so that seeding which changes from one
+    # run or machine to the next fails, and so does a new style's setting that changes
+    # the melodies of the styles before it
+    digest = hashlib.sha256()
+    styles = (None, Style.BOOM_BAP, Style.TRAP, Style.DRILL, Style.LOFI)
+    for style, bars, chords, seed in product(styles, (4, 8), (None, "i VI III VII"), range(5)):
+        key = Key.parse("F# minor") if style is None else "F#"
+        digest.update(midi_bytes(generate_melody(style, key, seed, bars=bars, chords=chords).clip))
+
+    assert digest.hexdigest() == "7d6b89e05ec6845a73fd150902a54013a315fe4a6fc548481cc690a78e947dcf"
 
 
 def test_the_same_seed_gives_the_same_melody() -> None:
