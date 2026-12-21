@@ -16,6 +16,7 @@ from musictools.melody import (
     Grid,
     Melody,
     MotifSettings,
+    chord_pitch_classes,
     generate_melody,
     home_pitch_classes,
 )
@@ -38,18 +39,18 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_the_four_first_styles_west_coast_crunk_and_memphis_have_melody_settings() -> None:
+def test_the_four_first_styles_west_coast_crunk_memphis_and_bounce_have_melody_settings() -> None:
     # The other styles #15 added are drum styles; melodies do not come in them yet.
     assert list(MELODY_STYLES) == [
         Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.CRUNK,
-        Style.MEMPHIS,
+        Style.MEMPHIS, Style.BOUNCE,
     ]  # fmt: skip
-    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
+    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce"
 
 
 @pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
 def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis"
+    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce"
     message = f"melodies have no {style} style; choose one of: {names}$"
     with pytest.raises(ValueError, match=message):
         generate_melody(style, "F# minor", 1)
@@ -65,6 +66,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.WEST_COAST, {MINOR_PENTATONIC, DORIAN}),
         (Style.CRUNK, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.MEMPHIS, {PHRYGIAN, NATURAL_MINOR}),
+        (Style.BOUNCE, {MINOR_PENTATONIC, NATURAL_MINOR}),
     ],
 )
 def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
@@ -94,7 +96,10 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
         (Style.MEMPHIS, Grid.EIGHTH),
     ],
 )
-def test_every_style_but_boom_bap_moves_slower_than_it(style: Style, grid: Grid) -> None:
+def test_every_style_but_boom_bap_and_bounce_moves_slower_than_boom_bap(
+    style: Style, grid: Grid
+) -> None:
+    # bounce starts as many notes a bar as boom bap, on twice the share of half the steps
     settings = MELODY_STYLES[style].motif
 
     assert settings.grid is grid
@@ -126,16 +131,18 @@ def test_west_coast_is_high_sparse_and_held_like_a_lead() -> None:
     assert not any(other.legato for other in others)
 
 
+def mean_length(style: Style, bars: int) -> Fraction:
+    """How long the notes of the style's melodies last on average, in beats."""
+    melodies = [generate_melody(style, "F#", seed, bars=bars) for seed in SEEDS]
+    notes = [note for melody in melodies for note in melody.clip.notes]
+    return sum((note.duration for note in notes), F(0)) / len(notes)
+
+
 @pytest.mark.parametrize("bars", [4, 8])
 def test_west_coast_holds_its_notes_longer_than_the_first_four_styles(bars: int) -> None:
-    def mean_length(style: Style) -> Fraction:
-        melodies = [generate_melody(style, "F#", seed, bars=bars) for seed in SEEDS]
-        notes = [note for melody in melodies for note in melody.clip.notes]
-        return sum((note.duration for note in notes), F(0)) / len(notes)
-
-    west_coast = mean_length(Style.WEST_COAST)
+    west_coast = mean_length(Style.WEST_COAST, bars)
     for style in (Style.BOOM_BAP, Style.TRAP, Style.DRILL, Style.LOFI):
-        assert west_coast > mean_length(style)
+        assert west_coast > mean_length(style, bars)
 
 
 def notes_over_the_bar_line(style: Style, settings: MotifSettings | None = None) -> int:
@@ -322,6 +329,61 @@ def test_memphis_notes_are_more_detached_than_traps(bars: int) -> None:
     assert memphis_rests > trap_rests  # after over half its notes, against trap's 43%
 
 
+def test_bounce_is_a_high_busy_arpeggio_of_short_notes_on_8ths() -> None:
+    bounce = MELODY_STYLES[Style.BOUNCE]
+    settings = bounce.motif
+    others = [style.motif for name, style in MELODY_STYLES.items() if name is not Style.BOUNCE]
+    on_8ths = [other for other in others if other.grid is Grid.EIGHTH]
+
+    assert settings.grid is Grid.EIGHTH
+    assert settings.octave == MELODY_STYLES[Style.TRAP].motif.octave
+    assert settings.octave > MELODY_STYLES[Style.BOOM_BAP].motif.octave
+    assert on_8ths
+    assert all(notes_a_bar(settings) > notes_a_bar(other) for other in on_8ths)
+    assert all(settings.arpeggio > other.arpeggio for other in others)
+    assert settings.leaps == 0
+    assert settings.repeats < DEFAULT.repeats
+    assert settings.staccato > DEFAULT.staccato
+    assert not settings.legato
+    assert set(bounce.forms) == {Form.AAAB, Form.ABAB}  # both keep the motif's first half
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_every_bounce_section_starts_the_same_way_so_the_figure_loops(bars: int) -> None:
+    for seed in SEEDS:
+        melody = generate_melody(Style.BOUNCE, "F#", seed, bars=bars)
+        section = melody.clip.length / 4
+        halves = {
+            tuple(
+                (note.pitch, note.start - first)
+                for note in melody.clip.notes
+                if first <= note.start < first + section / 2
+            )
+            for first in (number * section for number in range(4))
+        }
+
+        (half,) = halves
+        assert half
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_bounce_runs_up_and_down_through_the_chord(bars: int) -> None:
+    melodies = [generate_melody(Style.BOUNCE, "F#", seed, bars=bars) for seed in SEEDS]
+    notes = [(note.pitch, melody.key) for melody in melodies for note in melody.clip.notes]
+    moves = [abs(b.pitch - a.pitch) for melody in melodies for a, b in pairwise(melody.clip.notes)]
+
+    # about 94% and 82-85%, against 64-81% and 18-58% in the other styles
+    assert sum(pitch % 12 in chord_pitch_classes(key) for pitch, key in notes) >= 0.9 * len(notes)
+    assert sum(3 <= move <= 7 for move in moves) >= 0.75 * len(moves)  # a third to a fifth
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_bounce_strikes_shorter_notes_than_trap_lofi_and_west_coast(bars: int) -> None:
+    bounce = mean_length(Style.BOUNCE, bars)
+    for style in (Style.TRAP, Style.LOFI, Style.WEST_COAST):
+        assert bounce < mean_length(style, bars)
+
+
 @pytest.mark.parametrize("bars", [4, 8])
 @pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int) -> None:
@@ -384,6 +446,7 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         assert first != generate_melody(style, "E", 10, bars=8)
 
 
+@pytest.mark.parametrize("bars", [4, 8])
 @pytest.mark.parametrize(
     ("style", "step"),
     [
@@ -391,13 +454,16 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         (Style.DRILL, F(2, 3)),
         (Style.CRUNK, F(1, 4)),
         (Style.MEMPHIS, F(1, 2)),
+        (Style.BOUNCE, F(1, 2)),
     ],
 )
-def test_these_styles_start_every_note_on_their_grid(style: Style, step: Fraction) -> None:
-    # trap, drill and crunk are straight; Memphis's light swing moves 16ths, and no note
-    # starts on one
+def test_these_styles_start_every_note_on_their_grid(
+    style: Style, step: Fraction, bars: int
+) -> None:
+    # trap, drill and crunk are straight; Memphis's and bounce's drums swing lightly, which
+    # moves only 16ths, and no note of theirs starts on one
     for seed in SEEDS:
-        starts = [note.start for note in generate_melody(style, "C", seed).clip.notes]
+        starts = [note.start for note in generate_melody(style, "C", seed, bars=bars).clip.notes]
 
         assert all((start / step).denominator == 1 for start in starts)
 
