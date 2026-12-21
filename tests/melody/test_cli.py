@@ -12,6 +12,9 @@ from musictools.melody import MELODY_STYLES, Form, MotifSettings, generate_melod
 from musictools.midi import TICKS_PER_BEAT, Clip, midi_bytes
 from musictools.theory import SCALES, Key
 
+STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, memphis"
+"""The styles melodies come in, as `--style` lists them."""
+
 
 def melody(*argv: str) -> int:
     return main(["melody", *argv])
@@ -78,6 +81,8 @@ def test_scales_lists_every_scale_with_its_notes_and_styles(
     ]
     assert rows[2].split() == ["harmonic", "minor", "C", "D", "Eb", "F", "G", "Ab", "B",
                                "trap,", "drill"]  # fmt: skip
+    assert rows[4].split() == ["phrygian", "C", "Db", "Eb", "F", "G", "Ab", "Bb",
+                               "trap,", "memphis"]  # fmt: skip
     assert rows[6].split() == ["major", "pentatonic", "C", "D", "E", "G", "A"]  # no style's
     assert len({row.index("C ") for row in rows}) == 1  # the notes line up
 
@@ -400,12 +405,12 @@ def test_generate_reports_a_folder_it_cannot_make(
         (
             "--style",
             "dubstep",
-            "unknown style 'dubstep'; choose one of: boom-bap, trap, drill, lofi, west-coast\n",
+            f"unknown style 'dubstep'; choose one of: {STYLE_NAMES}\n",
         ),
         (
             "--style",
             "Jersey Club",
-            "melodies have no jersey-club style; choose one of: boom-bap, trap",
+            f"melodies have no jersey-club style; choose one of: {STYLE_NAMES}\n",
         ),
         ("--bars", "5", "must be 4 or 8, not 5"),
         ("--bars", "16", "must be 4 or 8, not 16"),
