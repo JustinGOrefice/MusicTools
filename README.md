@@ -174,7 +174,7 @@ even when the style chose the scale from a tonic alone.
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
-| `--style STYLE` | none | `boom-bap`, `trap`, `drill` or `lofi`: the register, rhythm, forms and feel |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi` or `west-coast`: the register, rhythm, forms and feel |
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
@@ -208,8 +208,8 @@ again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
 
-Melodies come in the first four drum styles: boom bap, trap, drill and lo-fi. `--style`
-refuses the others, which have drums and 808 lines but no melody style.
+Melodies come in five of the drum styles: boom bap, trap, drill, lo-fi and West Coast.
+`--style` refuses the others, which have drums and 808 lines but no melody style yet.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -217,6 +217,7 @@ refuses the others, which have drums and 808 lines but no melody style.
 | `trap` | harmonic minor, Phrygian | High: octave 4 | Half time, like the drums: 8ths, about 3 or 4 notes a bar, many repeated and short | Straight |
 | `drill` | minor, harmonic minor | Mid, over a tenth | Half time: quarter-note triplets, about 3 notes a bar, leaps of up to an octave | Straight |
 | `lofi` | Dorian, major | Mid | Unhurried 8ths, about 3 or 4 notes a bar, held, moving through the chord | Loose like the drums |
+| `west-coast` | minor pentatonic, Dorian | High: octave 4 | G-funk's lead: 8ths, about 2 or 3 notes a bar, each held into the next, even over the bar line, but for a rest now and then | A little loose, like the drums |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
 The seed also picks one of the style's forms, the order its four sections play in:
@@ -224,11 +225,17 @@ The seed also picks one of the style's forms, the order its four sections play i
 | Form | Plays | Styles |
 | --- | --- | --- |
 | `AAAB` | The motif three times, then a new ending | boom bap, trap, drill |
-| `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi |
-| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi |
+| `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast |
+| `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast |
 
 A variation moves the motif up or down a scale step or two, or an octave, or leaves a
 note out or adds one. A melody in no style can have any form.
+
+A West Coast melody is legato, like a G-funk lead: a note runs on until the next one
+starts. In the other styles, a note stops at the end of its section, a bar in a 4-bar
+melody or two in an 8-bar one, and the next section can start with a rest. With
+`--chords`, a West Coast note is held into the next bar only where one note fits the
+chords it then sounds over on beats 1 and 3; otherwise it stops at the bar line.
 
 ### Keys and scales
 
@@ -238,9 +245,9 @@ SCALE             IN C               STYLES
 major             C D E F G A B      lofi
 minor             C D Eb F G Ab Bb   drill
 harmonic minor    C D Eb F G Ab B    trap, drill
-dorian            C D Eb F G A Bb    boom-bap, lofi
+dorian            C D Eb F G A Bb    boom-bap, lofi, west-coast
 phrygian          C Db Eb F G Ab Bb  trap
-minor pentatonic  C Eb F G Bb        boom-bap
+minor pentatonic  C Eb F G Bb        boom-bap, west-coast
 major pentatonic  C D E G A
 blues             C Eb F Gb G Bb
 ```
@@ -301,8 +308,13 @@ chord from outside the key.
 To hear a melody over a beat, give the drums the same style and length:
 `drums generate --style trap` and `melody generate --key F# --style trap` both make 4
 bars at 145 BPM. A melody is written on MIDI channel 1. Its range starts at the tonic in
-octave 3 in Live's numbering, or octave 4 for trap; use `--octave` to move it, or
-transpose the clip in Live.
+octave 3 in Live's numbering, or octave 4 for trap and West Coast; use `--octave` to
+move it, or transpose the clip in Live.
+
+For a G-funk lead, play a West Coast melody on a synth in mono or legato mode with glide
+(portamento) on, such as a preset from Synth Lead with its glide turned up. Its notes run
+into each other, so the synth slides between them. The slides come from the instrument:
+the MIDI file has none.
 
 ## 808 bass lines
 

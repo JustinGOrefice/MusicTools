@@ -53,6 +53,10 @@ class MotifSettings:
       octave). A leap is two or more scale notes.
     - `staccato`: the chance that a note is cut short, leaving a rest before the next,
       rather than held until it.
+    - `legato`: whether, in a phrase, a note held to the end of its section carries on
+      over into the next section until the next note starts, as a lead played legato
+      does, rather than stopping at the section's end. Over chords, it carries on only
+      if the chords it would then sound over on beats 1 and 3 share a note.
     """
 
     bars: int = 1
@@ -66,6 +70,7 @@ class MotifSettings:
     repeats: float = 0.2
     arpeggio: float = 0.0
     staccato: float = 0.3
+    legato: bool = False
 
     def __post_init__(self) -> None:
         if check_int(self.bars, "bars") not in _BARS:
@@ -84,6 +89,8 @@ class MotifSettings:
         if moves > 1:
             raise ValueError(f"leaps, repeats and arpeggio must add up to at most 1, not {moves}")
         check_share(self.staccato, "staccato")
+        if not isinstance(self.legato, bool):
+            raise TypeError(f"legato must be True or False, not {self.legato!r}")
 
     def pitch_range(self, key: Key) -> tuple[int, int]:
         """The lowest and highest pitch a motif in `key` may use: the tonic in `octave`,

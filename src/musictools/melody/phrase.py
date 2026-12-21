@@ -7,6 +7,9 @@ plays. The last section ends on the tonic or the fifth, so the loop comes round 
 Over a chord progression, a section is shaped for the chords where it first plays, and
 wherever it plays, its notes on beats 1 and 3 are fitted to the chords there. The phrase
 then ends on the last chord's root or fifth.
+
+With legato settings, a note held to the end of its section carries on over into the
+next one, until the next note starts.
 """
 
 import random
@@ -15,6 +18,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from fractions import Fraction
+from itertools import pairwise
 
 from musictools.melody.harmony import (
     chord_homes,
@@ -22,6 +26,7 @@ from musictools.melody.harmony import (
     chords_by_bar,
     fit_to_chords,
     progression_in_key,
+    strong_beats,
 )
 from musictools.melody.motif import beat_velocity, check_key, motif_notes
 from musictools.melody.pitch import walk
@@ -247,6 +252,30 @@ def _candidates(
         yield _add_at(motif, ctx, rng, start)
 
 
+def _held_over(
+    notes: Sequence[Note], length: Fraction, tones: Sequence[frozenset[int]] | None = None
+) -> list[Note]:
+    """The notes, in time order, with each one that lasts to the end of its section (a
+    multiple of `length` beats) held on until the next note starts, as a lead played
+    legato is. The last note stays as it is.
+
+    `tones` gives each bar's chord tones, if there are chords. A note is then held on
+    only if the chords it would sound over on beats 1 and 3 share a note, so that it can
+    be fitted to them all; otherwise it still stops at the section's end.
+    """
+    held = list(notes)
+    for index, (note, following) in enumerate(pairwise(notes)):
+        if note.end % length or following.start == note.end:
+            continue
+        longer = Note(note.pitch, note.start, following.start - note.start, note.velocity)
+        if tones is not None:
+            under = [tones[beat // BEATS_PER_BAR] for beat in strong_beats(longer)]
+            if under and not frozenset.intersection(*under):
+                continue
+        held[index] = longer
+    return held
+
+
 def build_phrase(  # noqa: PLR0913  (chords are an optional extra)
     rng: random.Random,
     key: Key,
@@ -267,6 +296,9 @@ def build_phrase(  # noqa: PLR0913  (chords are an optional extra)
     plays, and wherever it plays, its notes on beats 1 and 3 are fitted to the chords
     there (see `musictools.melody.harmony.fit_to_chords`). It ends on the last chord's
     root or fifth.
+
+    With `settings.legato`, a note held to the end of its section carries on until the
+    next note starts, over chords only where it can fit them all (see `_held_over`).
     """
     if chords is not None and len(chords) != bars:
         raise ValueError(f"a phrase of {bars} bars needs a chord for each, not {len(chords)}")
@@ -300,6 +332,8 @@ def build_phrase(  # noqa: PLR0913  (chords are an optional extra)
         for index, label in enumerate(form.sections)
         for note in made[label]
     ]
+    if settings.legato:
+        notes = _held_over(notes, length, tones)
     if tones is not None:
         notes = fit_to_chords(notes, tones, reach)
     return Clip(notes, bars * BEATS_PER_BAR, time_signature=(BEATS_PER_BAR, 4))
