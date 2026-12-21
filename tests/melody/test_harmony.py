@@ -219,7 +219,8 @@ def test_beats_1_and_3_are_chord_tones_in_the_large_majority_of_bars(
             by_bar = tones(melody.key, melody.chords, bars)
             whole_bars += [all(bar) for bar in strong_beat_hits(melody.clip, by_bar, TIMING) if bar]
 
-    assert sum(whole_bars) / len(whole_bars) > 0.95  # 99% to 100%; about 55% without fitting
+    # 96% to 100%, the least for West Coast's long notes in 8 bars; about 55% without fitting
+    assert sum(whole_bars) / len(whole_bars) > 0.95
 
 
 @pytest.mark.parametrize("progression", PROGRESSIONS)

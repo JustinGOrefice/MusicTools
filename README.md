@@ -232,10 +232,14 @@ A variation moves the motif up or down a scale step or two, or an octave, or lea
 note out or adds one. A melody in no style can have any form.
 
 A West Coast melody is legato, like a G-funk lead: a note runs on until the next one
-starts. In the other styles, a note stops at the end of its section, a bar in a 4-bar
-melody or two in an 8-bar one, and the next section can start with a rest. With
-`--chords`, a West Coast note is held into the next bar only where one note fits the
-chords it then sounds over on beats 1 and 3; otherwise it stops at the bar line.
+starts, even over the end of its section, a bar in a 4-bar melody or two in an 8-bar
+one. In the other styles, a note stops there, and the next section can start with a
+rest. A West Coast lead still rests now and then: where a variation leaves a note out,
+and where a B section's new ending starts a little after the half it keeps, as the lead
+answers itself. With `--chords`, a note is held over into the next section only where
+one note fits the chords it then sounds over on beats 1 and 3; otherwise it stops at the
+section's end. Inside a section, a note can be held over a bar line into a chord it
+doesn't fit, as in every style.
 
 ### Keys and scales
 
@@ -311,10 +315,11 @@ bars at 145 BPM. A melody is written on MIDI channel 1. Its range starts at the 
 octave 3 in Live's numbering, or octave 4 for trap and West Coast; use `--octave` to
 move it, or transpose the clip in Live.
 
-For a G-funk lead, play a West Coast melody on a synth in mono or legato mode with glide
-(portamento) on, such as a preset from Synth Lead with its glide turned up. Its notes run
-into each other, so the synth slides between them. The slides come from the instrument:
-the MIDI file has none.
+For a G-funk lead, play a West Coast melody on a mono synth, such as a preset from Synth
+Lead, with glide (portamento) on and set to slide between every note. Glide set to legato
+or fingered slides only between notes that overlap, and a melody's notes never do: each
+runs into the next, end to start. The slides come from the instrument: the MIDI file has
+none.
 
 ## 808 bass lines
 

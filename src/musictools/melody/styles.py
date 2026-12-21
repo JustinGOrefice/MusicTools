@@ -104,7 +104,8 @@ MELODY_STYLES = {
     ),
     # G-funk: a high, sustained synth lead over the funk bass. Few notes, on 8ths, each
     # held until the next and over the bar line, rarely repeated; loosened like the
-    # drums. The lead often answers itself, as call and response.
+    # drums. The lead often answers itself, as call and response, and rests where a
+    # variation drops a note or the answer starts late.
     Style.WEST_COAST: MelodyStyle(
         scales=(MINOR_PENTATONIC, DORIAN),
         motif=MotifSettings(
@@ -154,8 +155,8 @@ def _rejoined(before: Sequence[Note], after: Sequence[Note]) -> list[Note]:
     that ran into the next in `before` running into it again.
 
     The feel moves each start by its own amount and keeps each length, which opens gaps
-    of a few ticks between notes that touched. A synth in legato mode slides only between
-    notes that touch, and starts a gapped note over.
+    of a few ticks between notes that touched, so a legato line would come out with
+    breaks a few milliseconds long between its notes.
     """
     joined = list(after)
     for index, (note, following) in enumerate(pairwise(before)):
