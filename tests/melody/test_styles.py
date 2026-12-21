@@ -7,6 +7,7 @@ import pytest
 from musictools.drums import STYLE_FEELS, Style
 from musictools.feel import swing_time
 from musictools.melody import (
+    MELODY_STYLE_NAMES,
     MELODY_STYLES,
     Form,
     Grid,
@@ -32,8 +33,17 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_every_style_has_melody_settings() -> None:
-    assert set(MELODY_STYLES) == set(Style)
+def test_the_four_first_styles_have_melody_settings() -> None:
+    # The styles #15 added are drum styles; melodies do not come in them yet.
+    assert list(MELODY_STYLES) == [Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI]
+    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi"
+
+
+@pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
+def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
+    message = f"melodies have no {style} style; choose one of: boom-bap, trap, drill, lofi$"
+    with pytest.raises(ValueError, match=message):
+        generate_melody(style, "F# minor", 1)
 
 
 @pytest.mark.parametrize(
@@ -85,7 +95,7 @@ def test_lofi_moves_like_an_arpeggio() -> None:
 
 
 @pytest.mark.parametrize("bars", [4, 8])
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int) -> None:
     for seed in SEEDS:
         melody = generate_melody(style, "F#", seed, bars=bars)
@@ -104,7 +114,7 @@ def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int)
         assert clip.notes[-1].pitch % 12 in home_pitch_classes(key)
 
 
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_tonic_takes_one_of_the_styles_scales_and_forms(style: Style) -> None:
     melodies = [generate_melody(style, "Bb", seed) for seed in SEEDS]
 
@@ -114,7 +124,7 @@ def test_a_tonic_takes_one_of_the_styles_scales_and_forms(style: Style) -> None:
     assert {melody.form for melody in melodies} == set(MELODY_STYLES[style].forms)
 
 
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_key_overrides_the_styles_scale(style: Style) -> None:
     for seed in range(20):
         melody = generate_melody(style, Key.parse("C major"), seed)
@@ -124,7 +134,7 @@ def test_a_key_overrides_the_styles_scale(style: Style) -> None:
 
 
 def test_the_same_seed_gives_the_same_melody() -> None:
-    for style in Style:
+    for style in MELODY_STYLES:
         first = generate_melody(style, "E", 9, bars=8)
         again = generate_melody(style, "E", 9, bars=8)
 
@@ -177,7 +187,7 @@ def test_lofi_moves_in_8ths_give_or_take_its_loose_timing() -> None:
 
 
 def test_a_tonic_and_the_key_its_seed_picks_make_the_same_melody() -> None:
-    for style in Style:
+    for style in MELODY_STYLES:
         for seed in range(20):
             picked = generate_melody(style, "Eb", seed)
 
@@ -254,7 +264,7 @@ def test_without_chords_a_melody_follows_none() -> None:
     assert generate_melody(Style.TRAP, "F#", 1).chords == ()
 
 
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_numerals_are_read_in_the_scale_the_seed_picks(style: Style) -> None:
     numerals = parse_progression("i VI III VII")
     progressions = set()
@@ -269,7 +279,7 @@ def test_numerals_are_read_in_the_scale_the_seed_picks(style: Style) -> None:
 
 
 def test_chords_leave_the_key_and_form_the_seed_picks() -> None:
-    for style in Style:
+    for style in MELODY_STYLES:
         for seed in range(20):
             plain = generate_melody(style, "Eb", seed)
             over = generate_melody(style, "Eb", seed, chords="i iv")
@@ -278,7 +288,7 @@ def test_chords_leave_the_key_and_form_the_seed_picks() -> None:
             assert over.clip.length == plain.clip.length
 
 
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_over_chords_ends_on_its_last_chords_root_or_fifth(style: Style) -> None:
     for seed in range(30):
         melody = generate_melody(style, Key.parse("F# minor"), seed, bars=8, chords="i VI iv")

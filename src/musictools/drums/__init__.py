@@ -1,7 +1,7 @@
 """Drum patterns for hip hop beats, written in step notation and played on a drum kit."""
 
 from musictools.drums.clip import HIT_LENGTH, to_clip
-from musictools.drums.drum_map import GENERAL_MIDI, DrumMap, load_drum_map
+from musictools.drums.drum_map import GENERAL_MIDI, PADS, DrumMap, load_drum_map
 from musictools.drums.feel import (
     STYLE_FEELS,
     Feel,
@@ -42,6 +42,7 @@ __all__ = [
     "GRIDS",
     "HIT_LENGTH",
     "NORMAL",
+    "PADS",
     "PRESETS",
     "STYLE_FEELS",
     "DrumMap",

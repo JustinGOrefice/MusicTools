@@ -2,7 +2,8 @@
 
 Each style plays with the same feel as its drums, from `musictools.drums.STYLE_FEELS`, so
 a boom bap melody swings by the same amount as a boom bap beat. A melody in no style has
-the default motif settings and is played straight.
+the default motif settings and is played straight. Not every drum style has a melody
+style: those that do are in `MELODY_STYLES`.
 """
 
 import random
@@ -103,6 +104,9 @@ MELODY_STYLES = {
 }
 """Each style's melody settings."""
 
+MELODY_STYLE_NAMES = ", ".join(style.value for style in Style if style in MELODY_STYLES)
+"""The styles melodies come in, as the command line names them."""
+
 _PLAIN = MelodyStyle(scales=SCALES, motif=MotifSettings(), forms=tuple(Form))
 """A melody in no style: the default motif settings and any form. Its key gives the scale."""
 
@@ -131,6 +135,8 @@ def _one_at_a_time(notes: Iterable[Note], length: Fraction) -> list[Note]:
 def _check_style(style: Style | None, key: Key | str, settings: MotifSettings | None) -> None:
     if style is not None and not isinstance(style, Style):
         raise TypeError(f"style must be a Style, such as Style.TRAP, or None, not {style!r}")
+    if style is not None and style not in MELODY_STYLES:
+        raise ValueError(f"melodies have no {style} style; choose one of: {MELODY_STYLE_NAMES}")
     if style is None and isinstance(key, str):
         raise ValueError(
             f"a tonic alone needs a style to choose its scale; give a key such as '{key} minor'"

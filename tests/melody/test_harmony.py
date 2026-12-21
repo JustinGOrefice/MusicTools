@@ -5,6 +5,7 @@ import pytest
 from musictools.drums import Style
 from musictools.melody import (
     BEATS_PER_BAR,
+    MELODY_STYLES,
     MotifSettings,
     chord_homes,
     chord_tones,
@@ -206,7 +207,7 @@ def strong_beat_hits(
 
 
 @pytest.mark.parametrize("bars", [4, 8])
-@pytest.mark.parametrize("style", [None, *Style], ids=lambda style: str(style or "none"))
+@pytest.mark.parametrize("style", [None, *MELODY_STYLES], ids=lambda style: str(style or "none"))
 def test_beats_1_and_3_are_chord_tones_in_the_large_majority_of_bars(
     style: Style | None, bars: int
 ) -> None:

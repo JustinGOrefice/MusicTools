@@ -247,9 +247,21 @@ STYLE_FEELS = {
     Style.LOFI: Feel(
         swing=62, levels=(40, 85, 105), velocity_spread=10, timing_spread=Fraction(1, 48)
     ),
+    Style.WEST_COAST: Feel(swing=56, velocity_spread=8, timing_spread=Fraction(1, 96)),
+    Style.CRUNK: Feel(velocity_spread=4, rolls=0.1),
+    Style.MEMPHIS: Feel(swing=54, velocity_spread=8, rolls=0.08),
+    Style.BOUNCE: Feel(swing=54, velocity_spread=6),
+    Style.ELECTRO: Feel(),
+    Style.JERSEY_CLUB: Feel(velocity_spread=6, rolls=0.05, fills=False),
 }
 """Each style's default feel: boom bap and lo-fi swung (lo-fi softer and looser), trap and
-drill straight, tight and with hat rolls."""
+drill straight, tight and with hat rolls.
+
+West Coast swings lightly and a little loose; crunk is straight and tight with a few
+rolls; Memphis is lightly swung and tight, with fewer rolls than trap; bounce has only a
+hint of swing and writes its rolls into the pattern; electro is the 808 itself, straight
+and at its two written levels; Jersey club is straight and has no fills, which could drop
+three of the five kicks that make it."""
 
 
 def apply_feel(pattern: DrumPattern, feel: Feel, seed: int, bars: int | None = None) -> DrumPattern:

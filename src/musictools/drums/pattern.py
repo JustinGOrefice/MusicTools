@@ -32,6 +32,9 @@ class Instrument(StrEnum):
     LOW_TOM = "low-tom"
     MID_TOM = "mid-tom"
     HIGH_TOM = "high-tom"
+    TAMBOURINE = "tambourine"
+    COWBELL = "cowbell"
+    SHAKER = "shaker"
 
     @classmethod
     def named(cls, name: str) -> Instrument:

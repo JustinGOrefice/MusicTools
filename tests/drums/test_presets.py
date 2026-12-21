@@ -5,6 +5,7 @@ from statistics import mean
 import pytest
 
 from musictools.drums import (
+    ACCENT,
     GENERAL_MIDI,
     GHOST,
     PRESETS,
@@ -21,6 +22,7 @@ from musictools.drums import (
 
 F = Fraction
 KICK, SNARE, CLAP, HAT = Instrument.KICK, Instrument.SNARE, Instrument.CLAP, Instrument.CLOSED_HAT
+OPEN_HAT, COWBELL = Instrument.OPEN_HAT, Instrument.COWBELL
 BACKBEAT = {SNARE, CLAP}
 
 
@@ -36,6 +38,20 @@ def beats_in_bar(pattern: DrumPattern, bar: int, *instruments: Instrument) -> se
     """Positions within one bar, counted in beats from its start (0 is beat 1)."""
     start = bar * 4
     return {p - start for p in positions(pattern, *instruments) if start <= p < start + 4}
+
+
+def without_ghosts(pattern: DrumPattern) -> DrumPattern:
+    return DrumPattern(
+        pattern.bars, {i: [h for h in hits if h.velocity > GHOST] for i, hits in pattern.tracks}
+    )
+
+
+def ends_in_a_snare_roll(preset: Preset, length: int) -> bool:
+    """Whether the last `length` 16ths of the preset are snare hits, ending on an accent,
+    to roll into the loop coming round."""
+    snares = {hit.position: hit.velocity for hit in preset.pattern.hits(SNARE)}
+    roll = [preset.pattern.length - F(k, 4) for k in range(length, 0, -1)]
+    return all(step in snares for step in roll) and snares[roll[-1]] == ACCENT
 
 
 # The registry as a whole
@@ -89,6 +105,12 @@ def test_every_preset_has_a_one_line_description_and_tempo(preset: Preset) -> No
         (Style.TRAP, (130, 160), True),
         (Style.DRILL, (140, 150), True),
         (Style.LOFI, (70, 90), False),
+        (Style.WEST_COAST, (90, 100), False),
+        (Style.CRUNK, (72, 105), False),
+        (Style.MEMPHIS, (120, 160), True),
+        (Style.BOUNCE, (95, 110), False),
+        (Style.ELECTRO, (100, 130), False),
+        (Style.JERSEY_CLUB, (130, 150), False),
     ],
 )
 def test_tempo_and_feel_per_style(style: Style, tempo: tuple[int, int], half_time: bool) -> None:
@@ -159,6 +181,120 @@ def test_lofi_is_sparser_and_softer_than_boom_bap() -> None:
     assert max(loudness(p) for p in lofi) < min(loudness(p) for p in boom_bap)
 
 
+# What makes each of the styles #15 added sound like itself
+
+
+@pytest.mark.parametrize("preset", by_style(Style.WEST_COAST), ids=lambda p: p.name)
+def test_west_coast_claps_on_2_and_4_over_a_sparse_syncopated_kick(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        kicks = beats_in_bar(pattern, bar, KICK)
+        assert 0 in kicks
+        assert 2 <= len(kicks) <= 5  # sparse: the bass carries the rhythm
+        assert {1, 3} <= beats_in_bar(pattern, bar, CLAP)
+        assert 2 not in beats_in_bar(pattern, bar, *BACKBEAT)  # in full time, unlike trap
+    assert any(position.denominator > 1 for position in positions(pattern, KICK))
+
+
+def test_west_coast_shines_with_open_hats_tambourine_and_shaker() -> None:
+    presets = by_style(Style.WEST_COAST)
+
+    assert any(positions(p.pattern, CLAP) <= positions(p.pattern, OPEN_HAT) for p in presets)
+    assert any(p.pattern.hits(Instrument.TAMBOURINE) for p in presets)
+    assert any(p.pattern.hits(Instrument.SHAKER) for p in presets)
+
+
+@pytest.mark.parametrize("preset", by_style(Style.CRUNK), ids=lambda p: p.name)
+def test_crunk_claps_on_2_and_4_over_two_or_three_kicks_and_busy_hats(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        kicks = beats_in_bar(pattern, bar, KICK)
+        assert beats_in_bar(pattern, bar, CLAP) == {1, 3}
+        assert 0 in kicks
+        assert 2 <= len(kicks) <= 3
+        assert len(beats_in_bar(pattern, bar, HAT)) >= 8
+
+
+def test_crunk_has_steady_16th_hats_and_a_snare_roll_into_the_loop() -> None:
+    presets = by_style(Style.CRUNK)
+
+    assert any(len(p.pattern.hits(HAT)) == 16 * p.pattern.bars for p in presets)
+    assert any(ends_in_a_snare_roll(p, 8) for p in presets)
+
+
+@pytest.mark.parametrize("preset", by_style(Style.MEMPHIS), ids=lambda p: p.name)
+def test_memphis_is_half_time_with_a_sparse_kick_and_a_syncopated_cowbell(preset: Preset) -> None:
+    pattern = preset.pattern
+    loud = without_ghosts(pattern)
+    for bar in range(pattern.bars):
+        backbeat = beats_in_bar(loud, bar, SNARE, CLAP, Instrument.RIM)
+        assert 2 in backbeat
+        assert not {1, 3} & backbeat  # half time: only ghosts on 2 and 4
+        assert len(beats_in_bar(pattern, bar, KICK)) <= 3
+    assert any(position.denominator == 4 for position in positions(pattern, COWBELL))
+
+
+def test_memphis_has_running_16th_hats_and_a_snare_roll() -> None:
+    presets = by_style(Style.MEMPHIS)
+
+    assert any(len(p.pattern.hits(HAT)) == 16 * p.pattern.bars for p in presets)
+    assert any(ends_in_a_snare_roll(p, 6) for p in presets)
+
+
+@pytest.mark.parametrize("preset", by_style(Style.BOUNCE), ids=lambda p: p.name)
+def test_bounce_drives_a_busy_kick_under_a_backbeat_on_2_and_4(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        kicks = beats_in_bar(pattern, bar, KICK)
+        assert {1, 3} <= beats_in_bar(pattern, bar, SNARE, CLAP)
+        assert 2 not in beats_in_bar(pattern, bar, SNARE)  # never the half-time snare on 3
+        assert 0 in kicks
+        assert len(kicks) >= 4
+        assert any(kick.denominator > 1 for kick in kicks)
+
+
+def test_bounce_has_eighth_note_claps_a_cowbell_loop_and_a_snare_roll() -> None:
+    presets = by_style(Style.BOUNCE)
+    eighths = {F(k, 2) for k in range(8)}
+
+    assert any(
+        all(beats_in_bar(p.pattern, bar, CLAP) == eighths for bar in range(p.pattern.bars))
+        for p in presets
+    )
+    assert any(p.pattern.hits(COWBELL) for p in presets)
+    assert any(ends_in_a_snare_roll(p, 4) for p in presets)
+
+
+@pytest.mark.parametrize("preset", by_style(Style.ELECTRO), ids=lambda p: p.name)
+def test_electro_syncopates_its_kick_around_a_backbeat_on_2_and_4(preset: Preset) -> None:
+    pattern = preset.pattern
+    for bar in range(pattern.bars):
+        kicks = beats_in_bar(pattern, bar, KICK)
+        assert 0 in kicks
+        assert any(kick.denominator > 1 for kick in kicks)
+        assert beats_in_bar(pattern, bar, SNARE, CLAP) == {1, 3}
+    # an 808 has two levels, normal and accent, and no ghost notes
+    assert all(hit.velocity > GHOST for _, hits in pattern.tracks for hit in hits)
+
+
+def test_electro_has_an_808_cowbell_and_a_tom_run() -> None:
+    presets = by_style(Style.ELECTRO)
+
+    assert any(p.pattern.hits(COWBELL) for p in presets)
+    assert any(p.pattern.hits(Instrument.LOW_TOM) for p in presets)
+
+
+FIVE_KICKS = {F(0), F(1), F(2), F(11, 4), F(7, 2)}
+"""Jersey club's kicks: beats 1, 2 and 3, the a of 3 and the and of 4."""
+
+
+@pytest.mark.parametrize("preset", by_style(Style.JERSEY_CLUB), ids=lambda p: p.name)
+def test_jersey_club_has_its_five_kicks_in_every_bar(preset: Preset) -> None:
+    loud = without_ghosts(preset.pattern)
+    for bar in range(loud.bars):
+        assert beats_in_bar(loud, bar, KICK) == FIVE_KICKS
+
+
 # Looking presets up
 
 
@@ -202,7 +338,10 @@ def test_style_names_are_forgiving(name: str) -> None:
 
 
 def test_unknown_styles_list_the_choices() -> None:
-    message = r"unknown style 'jazz'; choose one of: boom-bap, trap, drill, lofi$"
+    message = (
+        r"unknown style 'jazz'; choose one of: boom-bap, trap, drill, lofi, west-coast, "
+        r"crunk, memphis, bounce, electro, jersey-club$"
+    )
     with pytest.raises(ValueError, match=message):
         Style.named("jazz")
 

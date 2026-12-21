@@ -62,9 +62,18 @@ preset and seed, like `trap-open-hat-7.mid`, and so is the track inside it, even
 | `trap` | 130-160 BPM, counted in half time | Straight and tight, with hat rolls |
 | `drill` | 140-150 BPM, counted in half time | US drill, as in Chicago and New York: snare on 3 like trap, offbeat kicks, gaps in the hats and fewer rolls |
 | `lofi` | 70-90 BPM | Swung harder (62%), softer and looser |
+| `west-coast` | 90-100 BPM | G-funk: lightly swung (56%) and a little loose, a clap on 2 and 4, open hats, tambourine and shaker |
+| `crunk` | 72-105 BPM | Straight and tight: 808 claps on 2 and 4, two or three booming kicks, busy hats and a few rolls |
+| `memphis` | 120-160 BPM, counted in half time | Memphis rap and phonk: lightly swung (54%), snare on 3, a sparse kick, fast hats and cowbell |
+| `bounce` | 95-110 BPM | New Orleans bounce: nearly straight (54%), a busy kick, claps on every 8th, cowbell and snare rolls |
+| `electro` | 100-130 BPM | Electro and old-school 808: machine-straight, every hit normal or accented, cowbell and toms |
+| `jersey-club` | 130-150 BPM | Five kicks in every bar, on 1, 2, 3, the a of 3 and the and of 4; straight, and no fills, which could drop three of them |
 
 Half time means the backbeat lands on beat 3 rather than 2 and 4, so a trap beat at 140
 BPM feels like 70.
+
+Every style but Jersey club varies the last bar of every 4 with a fill, and every preset
+is meant to be checked by ear against tracks in its style.
 
 ### Step notation
 
@@ -104,7 +113,15 @@ The kick is on C1, the snare on D1 and the closed hat on F#1 (Live calls middle 
 | `snare` | 38 (D1) | | `open-hat` | 46 (A#1) |
 | `clap` | 39 (D#1) | | `mid-tom` | 48 (C2) |
 | `hat` | 42 (F#1) | | `crash` | 49 (C#2) |
-| | | | `high-tom` | 50 (D2) |
+| `tambourine` | 54 (F#2) | | `high-tom` | 50 (D2) |
+| `cowbell` | 56 (G#2) | | `shaker` | 70 (A#3), maracas |
+
+Tambourine, cowbell and shaker are at their General MIDI notes, past the 16 pads a Drum
+Rack shows at first (C1 to D#2), so a stock kit plays nothing for them. When a pattern
+uses one, `generate` says so. Drop a sample on that note's pad (move the Drum Rack's pad
+overview up to show it), or map the drum to a pad your kit has with a
+[custom drum map](#custom-drum-maps). `jersey-club-squeak` plays its squeak on `perc`,
+E1: put a squeak or a vocal chop on that pad.
 
 ### Custom drum maps
 
@@ -189,6 +206,9 @@ writes `take-1.mid` to `take-3.mid`. Their tracks still carry the names that mak
 again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
+
+Melodies come in the first four drum styles: boom bap, trap, drill and lo-fi. `--style`
+refuses the others, which have drums and 808 lines but no melody style.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -343,6 +363,12 @@ sorts beside `trap-sparse-kick-7.mid`. So does the track inside it, even with `-
 | `trap` | 90% | 80% | Rarely, mostly octave jumps |
 | `drill` | 85% | 90% | Most often, mostly steps |
 | `lofi` | 70% | 70% | Often, mostly to the fifth |
+| `west-coast` | 90% | 70% | Most often of all, by octaves and steps, like a funk bass |
+| `crunk` | 95% | 70% | Rarely, and then by octave jumps or to the fifth, never by step |
+| `memphis` | 75% | 85%: few, long notes | Rarely, mostly octave jumps |
+| `bounce` | 80% | 35%: short and punchy | Often, to the octave and the fifth |
+| `electro` | 90% | 30%: staccato, like a sequenced synth bass | Often, mostly octave jumps |
+| `jersey-club` | 85% | 35% | Now and then, mostly to the fifth |
 
 With chords, a chord whose root is not in the key gets its fifth instead, or else
 another of its notes the key has: VII in F# harmonic minor is E, which that scale does not

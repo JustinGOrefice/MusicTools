@@ -122,7 +122,7 @@ def test_rows_of_rests_are_kept() -> None:
     [
         ("kick x...|y...|....|....", r"row 'kick': unknown step 'y' at step 5; use x \(hit\)"),
         ("kick x...\nsnare x..", r"row 'snare' has 3 steps, but row 'kick' has 4"),
-        (f"kick {ONE_BAR}\ncowbell {ONE_BAR}", r"row 'cowbell': unknown instrument"),
+        (f"kick {ONE_BAR}\ngong {ONE_BAR}", r"row 'gong': unknown instrument"),
         (f"kick {ONE_BAR}\nKick {ONE_BAR}", r"row 'Kick': kick has a row already"),
         ("kick x...|....|....", r"row 'kick' has 12 steps, which is not a whole number of 16-step"),
         ("kick", r"row 'kick' has no steps"),

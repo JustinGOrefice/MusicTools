@@ -9,7 +9,6 @@ from musictools.command import (
     HIGHEST_OCTAVE,
     LOWEST_BPM,
     LOWEST_OCTAVE,
-    STYLE_NAMES,
     CommandError,
     choose_seed,
     file_targets,
@@ -17,14 +16,13 @@ from musictools.command import (
     number,
     progression,
     report,
-    style_named,
     whole_number,
     write_files,
 )
 from musictools.drums.presets import Style, presets_for
 from musictools.melody.phrase import PHRASE_BARS
 from musictools.melody.settings import MotifSettings
-from musictools.melody.styles import MELODY_STYLES, Melody, generate_melody
+from musictools.melody.styles import MELODY_STYLE_NAMES, MELODY_STYLES, Melody, generate_melody
 from musictools.midi import Clip, midi_bytes
 from musictools.theory import SCALES, Key, parse_tonic
 
@@ -42,6 +40,19 @@ def _key(text: str) -> Key | str:
         return Key.parse(text)
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def _style(text: str) -> Style:
+    """An option type for a style melodies come in: not every drum style has one."""
+    try:
+        style = Style.named(text)
+    except ValueError:
+        message = f"unknown style {text!r}; choose one of: {MELODY_STYLE_NAMES}"
+        raise argparse.ArgumentTypeError(message) from None
+    if style not in MELODY_STYLES:
+        message = f"melodies have no {style} style; choose one of: {MELODY_STYLE_NAMES}"
+        raise argparse.ArgumentTypeError(message)
+    return style
 
 
 def _bars(text: str) -> int:
@@ -106,7 +117,11 @@ def _melodies(args: argparse.Namespace, first: int) -> list[tuple[str, Melody, i
 def _scales(_: argparse.Namespace) -> int:
     rows = [("SCALE", "IN C", "STYLES")]
     for scale in SCALES:
-        choosing = [style.value for style in Style if scale in MELODY_STYLES[style].scales]
+        choosing = [
+            style.value
+            for style in Style
+            if style in MELODY_STYLES and scale in MELODY_STYLES[style].scales
+        ]
         rows.append((scale.name, " ".join(Key("C", scale).note_names()), ", ".join(choosing)))
     widths = [max(len(row[column]) for row in rows) for column in range(2)]
     for name, notes, styles in rows:
@@ -182,8 +197,11 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--style",
-        type=style_named,
-        help=f"{STYLE_NAMES}; sets the register, rhythm and feel (default: none, played straight)",
+        type=_style,
+        help=(
+            f"{MELODY_STYLE_NAMES}; sets the register, rhythm and feel "
+            "(default: none, played straight)"
+        ),
     )
     parser.add_argument(
         "--chords",

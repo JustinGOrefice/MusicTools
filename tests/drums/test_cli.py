@@ -25,7 +25,7 @@ from musictools.drums import (
     presets_for,
     to_clip,
 )
-from musictools.drums.cli import _split
+from musictools.drums.cli import _past_the_pads, _split
 from musictools.midi import TICKS_PER_BEAT, midi_bytes
 
 
@@ -345,7 +345,7 @@ def test_generate_refuses_a_drum_map_missing_a_drum(
     [
         (None, "cannot read drum map missing.toml: No such file or directory"),
         (b"kick = = 36\n", "bad drum map missing.toml: not valid TOML"),
-        (b"cowbell = 56\n", "bad drum map missing.toml: unknown instrument 'cowbell'"),
+        (b"gong = 56\n", "bad drum map missing.toml: unknown instrument 'gong'"),
         (b"kick = true\n", "bad drum map missing.toml: "),
     ],
 )
@@ -358,6 +358,42 @@ def test_generate_reports_a_bad_drum_map(
     assert drums("generate", "--style", "lofi", "--drum-map", "missing.toml") == 1
     assert capsys.readouterr().err.startswith(f"musictools: error: {message}")
     assert not list(here.glob("*.mid"))
+
+
+def test_generate_says_when_a_drum_is_past_the_pads_of_a_stock_kit(
+    here: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert drums("generate", "--preset", "memphis-cowbell-riff", "--seed", "3") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Wrote memphis-cowbell-riff-3.mid",
+        "memphis-cowbell-riff: 4 bars at 140 BPM, seed 3",
+        "cowbell plays G#2 (56), past the 16 pads a Drum Rack shows at first: "
+        "put a sound on that pad, or map it to another with --drum-map",
+    ]
+    assert 56 in {pitch for _, pitch, _ in notes_in(here / "memphis-cowbell-riff-3.mid")}
+
+
+def test_no_reminder_when_every_drum_is_on_a_pad_or_a_map_is_given(
+    here: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kit = "kick = 36\nsnare = 38\nclap = 39\nhat = 42\nopen-hat = 46\ncowbell = 56\n"
+    (here / "kit.toml").write_text(kit, encoding="utf-8")
+
+    drums("generate", "--preset", "memphis-cowbell-riff", "--seed", "3", "--drum-map", "kit.toml")
+    drums("generate", "--preset", "boom-bap-classic", "--seed", "3")
+    lines = capsys.readouterr().out.splitlines()
+
+    assert len(lines) == 4
+    assert not any("past the 16 pads" in line for line in lines)
+
+
+def test_the_reminder_names_every_drum_past_the_pads_that_plays() -> None:
+    pattern = parse_pattern("kick x...\ntambourine ..x.\ncowbell x...\nshaker ....", 4)
+
+    assert _past_the_pads(pattern) == (
+        "tambourine and cowbell play F#2 (54) and G#2 (56), past the 16 pads a Drum Rack "
+        "shows at first: put sounds on those pads, or map them to others with --drum-map"
+    )
 
 
 # Generating, and where files go

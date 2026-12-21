@@ -12,8 +12,9 @@ def test_instruments_are_named_as_in_step_notation() -> None:
     assert Instrument.named("kick") is KICK
     assert Instrument.named(" Open-Hat ") is Instrument.OPEN_HAT
     assert Instrument.named("hat") is HAT
-    with pytest.raises(ValueError, match=r"unknown instrument 'cowbell'; choose one of: kick, "):
-        Instrument.named("cowbell")
+    assert Instrument.named("Cowbell") is Instrument.COWBELL
+    with pytest.raises(ValueError, match=r"unknown instrument 'gong'; choose one of: kick, "):
+        Instrument.named("gong")
 
 
 def test_hit_defaults_and_exact_positions() -> None:
