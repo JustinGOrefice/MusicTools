@@ -1,4 +1,5 @@
 import hashlib
+from collections.abc import Sequence
 from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise, product
@@ -12,6 +13,7 @@ from musictools.melody import (
     MELODY_STYLES,
     Form,
     Grid,
+    Melody,
     MotifSettings,
     generate_melody,
     home_pitch_classes,
@@ -35,17 +37,17 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_the_four_first_styles_and_west_coast_have_melody_settings() -> None:
+def test_the_four_first_styles_west_coast_and_memphis_have_melody_settings() -> None:
     # The other styles #15 added are drum styles; melodies do not come in them yet.
     assert list(MELODY_STYLES) == [
-        Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST
+        Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.MEMPHIS
     ]  # fmt: skip
-    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast"
+    assert MELODY_STYLE_NAMES == "boom-bap, trap, drill, lofi, west-coast, memphis"
 
 
 @pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
 def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    names = "boom-bap, trap, drill, lofi, west-coast"
+    names = "boom-bap, trap, drill, lofi, west-coast, memphis"
     message = f"melodies have no {style} style; choose one of: {names}$"
     with pytest.raises(ValueError, match=message):
         generate_melody(style, "F# minor", 1)
@@ -59,6 +61,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.DRILL, {NATURAL_MINOR, HARMONIC_MINOR}),
         (Style.LOFI, {DORIAN, MAJOR}),
         (Style.WEST_COAST, {MINOR_PENTATONIC, DORIAN}),
+        (Style.MEMPHIS, {PHRYGIAN, NATURAL_MINOR}),
     ],
 )
 def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
@@ -84,6 +87,7 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
         (Style.DRILL, Grid.QUARTER_TRIPLET),
         (Style.LOFI, Grid.EIGHTH),
         (Style.WEST_COAST, Grid.EIGHTH),
+        (Style.MEMPHIS, Grid.EIGHTH),
     ],
 )
 def test_every_style_but_boom_bap_moves_slower_than_it(style: Style, grid: Grid) -> None:
@@ -181,6 +185,72 @@ def test_west_coast_holds_notes_over_the_bar_line_as_a_legato_lead_does() -> Non
     assert notes_over_the_bar_line(Style.WEST_COAST, replace(settings, legato=False)) == 0
 
 
+def test_memphis_is_a_narrow_low_riff_of_short_repeated_notes() -> None:
+    memphis = MELODY_STYLES[Style.MEMPHIS].motif
+    others = [style.motif for name, style in MELODY_STYLES.items() if name is not Style.MEMPHIS]
+
+    assert memphis.octave < MELODY_STYLES[Style.TRAP].motif.octave
+    assert memphis.octave < MELODY_STYLES[Style.WEST_COAST].motif.octave
+    assert all(memphis.span < other.span for other in others)
+    assert memphis.staccato > MELODY_STYLES[Style.TRAP].motif.staccato
+    assert memphis.repeats > DEFAULT.repeats
+    assert memphis.leaps <= DEFAULT.leaps
+
+
+def sections(notes: Sequence[Note], length: Fraction) -> list[list[tuple[object, ...]]]:
+    """The notes of each of a phrase's four sections, `length` beats each, timed from the
+    section's start."""
+    return [
+        [
+            (note.pitch, note.start - index * length, note.duration, note.velocity)
+            for note in notes
+            if index * length <= note.start < (index + 1) * length
+        ]
+        for index in range(4)
+    ]
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_memphis_plays_its_riff_three_times_then_with_a_new_ending(bars: int) -> None:
+    assert MELODY_STYLES[Style.MEMPHIS].forms == (Form.AAAB,)
+    for seed in SEEDS:
+        melody = generate_melody(Style.MEMPHIS, "F#", seed, bars=bars)
+        first, second, third, last = sections(melody.clip.notes, F(bars))  # a quarter each
+
+        assert first == second == third  # note for note: the feel never loosens it
+        assert last != first
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_memphis_keeps_to_a_few_notes_from_the_tonic_to_the_minor_sixth(bars: int) -> None:
+    def pitches(melody: Melody) -> set[int]:
+        return {note.pitch for note in melody.clip.notes}
+
+    memphis = [generate_melody(Style.MEMPHIS, "F#", seed, bars=bars) for seed in SEEDS]
+    trap = [generate_melody(Style.TRAP, "F#", seed, bars=bars) for seed in SEEDS]
+    for melody in memphis:
+        tonic = melody.key.pitch(0, 3)
+        assert all(tonic <= pitch <= tonic + 8 for pitch in pitches(melody))  # a minor sixth
+    # about 3 a melody in 4 bars and 4 in 8, against trap's 4 and 5 or 6
+    assert sum(len(pitches(m)) for m in memphis) < sum(len(pitches(m)) for m in trap)
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_memphis_notes_are_more_detached_than_traps(bars: int) -> None:
+    def sounding_and_rests(style: Style) -> tuple[Fraction, Fraction]:
+        """The share of the time a note sounds, and of notes a rest follows."""
+        melodies = [generate_melody(style, "F#", seed, bars=bars) for seed in SEEDS]
+        held = sum((note.duration for m in melodies for note in m.clip.notes), F(0))
+        changes = [b.start > a.end for m in melodies for a, b in pairwise(m.clip.notes)]
+        return held / sum(m.clip.length for m in melodies), F(sum(changes), len(changes))
+
+    memphis_sounding, memphis_rests = sounding_and_rests(Style.MEMPHIS)
+    trap_sounding, trap_rests = sounding_and_rests(Style.TRAP)
+
+    assert memphis_sounding < trap_sounding  # about two thirds of the time, against 3 quarters
+    assert memphis_rests > trap_rests  # after over half its notes, against trap's 43%
+
+
 @pytest.mark.parametrize("bars", [4, 8])
 @pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int) -> None:
@@ -243,8 +313,11 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         assert first != generate_melody(style, "E", 10, bars=8)
 
 
-@pytest.mark.parametrize(("style", "step"), [(Style.TRAP, F(1, 2)), (Style.DRILL, F(2, 3))])
-def test_trap_and_drill_are_straight_and_on_the_grid(style: Style, step: Fraction) -> None:
+@pytest.mark.parametrize(
+    ("style", "step"), [(Style.TRAP, F(1, 2)), (Style.DRILL, F(2, 3)), (Style.MEMPHIS, F(1, 2))]
+)
+def test_the_half_time_styles_start_every_note_on_their_grid(style: Style, step: Fraction) -> None:
+    # trap and drill are straight; Memphis's light swing moves 16ths, and no note starts on one
     for seed in SEEDS:
         starts = [note.start for note in generate_melody(style, "C", seed).clip.notes]
 

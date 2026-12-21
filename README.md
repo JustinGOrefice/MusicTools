@@ -174,7 +174,7 @@ even when the style chose the scale from a tonic alone.
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
-| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi` or `west-coast`: the register, rhythm, forms and feel |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast` or `memphis`: the register, rhythm, forms and feel |
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
@@ -208,8 +208,9 @@ again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
 
-Melodies come in five of the drum styles: boom bap, trap, drill, lo-fi and West Coast.
-`--style` refuses the others, which have drums and 808 lines but no melody style yet.
+Melodies come in six of the drum styles: boom bap, trap, drill, lo-fi, West Coast and
+Memphis. `--style` refuses the others, which have drums and 808 lines but no melody style
+yet.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -218,13 +219,14 @@ Melodies come in five of the drum styles: boom bap, trap, drill, lo-fi and West 
 | `drill` | minor, harmonic minor | Mid, over a tenth | Half time: quarter-note triplets, about 3 notes a bar, leaps of up to an octave | Straight |
 | `lofi` | Dorian, major | Mid | Unhurried 8ths, about 3 or 4 notes a bar, held, moving through the chord | Loose like the drums |
 | `west-coast` | minor pentatonic, Dorian | High: octave 4 | G-funk's lead: 8ths, about 2 or 3 notes a bar, each held into the next, even over the bar line, but for a rest now and then | A little loose, like the drums |
+| `memphis` | Phrygian, minor | Mid: octave 3, from the tonic up to the minor sixth; further over `--chords` | Half time: 8ths, about 3 notes a bar, short and often repeated; one riff three times, then with a new ending | Swung with the drums (54%), which moves only 16ths: notes start on straight 8ths |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
 The seed also picks one of the style's forms, the order its four sections play in:
 
 | Form | Plays | Styles |
 | --- | --- | --- |
-| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill |
+| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, Memphis |
 | `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast |
 | `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast |
 
@@ -247,10 +249,10 @@ doesn't fit, as in every style.
 $ uv run musictools melody scales
 SCALE             IN C               STYLES
 major             C D E F G A B      lofi
-minor             C D Eb F G Ab Bb   drill
+minor             C D Eb F G Ab Bb   drill, memphis
 harmonic minor    C D Eb F G Ab B    trap, drill
 dorian            C D Eb F G A Bb    boom-bap, lofi, west-coast
-phrygian          C Db Eb F G Ab Bb  trap
+phrygian          C Db Eb F G Ab Bb  trap, memphis
 minor pentatonic  C Eb F G Bb        boom-bap, west-coast
 major pentatonic  C D E G A
 blues             C Eb F Gb G Bb

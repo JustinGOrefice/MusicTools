@@ -119,6 +119,25 @@ MELODY_STYLES = {
         ),
         forms=(Form.ABAB, Form.AA1AA2),
     ),
+    # Memphis, and the American phonk that grew from it: in half time like the drums, on
+    # 8ths. A short, dark riff for bells, piano or a pitched cowbell: about 3 notes a bar,
+    # often short and repeated, on a few notes from the tonic up to the minor sixth, where
+    # minor and Phrygian have their half steps. It loops: the riff three times, then once
+    # more with a new ending.
+    Style.MEMPHIS: MelodyStyle(
+        scales=(PHRYGIAN, NATURAL_MINOR),
+        motif=MotifSettings(
+            grid=Grid.EIGHTH,
+            octave=3,
+            span=8,
+            density=0.4,
+            syncopation=0.5,
+            leaps=0.1,
+            repeats=0.3,
+            staccato=0.5,
+        ),
+        forms=(Form.AAAB,),
+    ),
 }
 """Each style's melody settings."""
 
