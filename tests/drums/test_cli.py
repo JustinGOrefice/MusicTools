@@ -363,12 +363,16 @@ def test_generate_reports_a_bad_drum_map(
 def test_generate_says_when_a_drum_is_past_the_pads_of_a_stock_kit(
     here: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    reminder = (
+        "cowbell plays G#2 (56), past the 16 pads a Drum Rack shows at first: "
+        "put a sound on that pad, or map it to another with --drum-map"
+    )
+
     assert drums("generate", "--preset", "memphis-cowbell-riff", "--seed", "3") == 0
     assert capsys.readouterr().out.splitlines() == [
         "Wrote memphis-cowbell-riff-3.mid",
         "memphis-cowbell-riff: 4 bars at 140 BPM, seed 3",
-        "cowbell plays G#2 (56), past the 16 pads a Drum Rack shows at first: "
-        "put a sound on that pad, or map it to another with --drum-map",
+        reminder,
     ]
     assert 56 in {pitch for _, pitch, _ in notes_in(here / "memphis-cowbell-riff-3.mid")}
 
