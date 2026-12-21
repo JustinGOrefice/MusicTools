@@ -19,15 +19,16 @@ from musictools.command import (
     write_files,
 )
 from musictools.drums.clip import to_clip
-from musictools.drums.drum_map import GENERAL_MIDI, DrumMap, load_drum_map
+from musictools.drums.drum_map import GENERAL_MIDI, PADS, DrumMap, load_drum_map
 from musictools.drums.feel import play_preset
 from musictools.drums.pattern import DrumPattern, Instrument
 from musictools.drums.presets import Preset, pick_preset, presets_for
 from musictools.feel import MAX_SWING, STRAIGHT
 from musictools.midi import midi_bytes
+from musictools.theory import pitch_name
 
 DEFAULT_BARS = 4
-"""A 4-bar phrase, so the last bar gets a fill."""
+"""A 4-bar phrase, so the last bar gets a fill in every style but Jersey club."""
 MAX_BARS = 256
 
 _HATS = "hats"  # closed and open hats share a file when split, so the closed hat still chokes
@@ -113,6 +114,29 @@ def _drum_map(path: Path | None) -> DrumMap:
         raise CommandError(f"bad drum map {error}") from None
 
 
+def _past_the_pads(pattern: DrumPattern) -> str | None:
+    """A reminder that drums General MIDI puts past a stock kit's 16 pads need a pad of
+    their own, or None if every drum the pattern plays is on one of those pads."""
+    past = [
+        (instrument, GENERAL_MIDI[instrument])
+        for instrument, hits in pattern.tracks
+        if hits and GENERAL_MIDI[instrument] not in PADS
+    ]
+    if not past:
+        return None
+    drums = " and ".join(instrument.value for instrument, _ in past)
+    notes = " and ".join(f"{pitch_name(note)} ({note})" for _, note in past)
+    if len(past) == 1:
+        return (
+            f"{drums} plays {notes}, past the 16 pads a Drum Rack shows at first: "
+            "put a sound on that pad, or map it to another with --drum-map"
+        )
+    return (
+        f"{drums} play {notes}, past the 16 pads a Drum Rack shows at first: "
+        "put sounds on those pads, or map them to others with --drum-map"
+    )
+
+
 def _generate(args: argparse.Namespace) -> int:
     seed = choose_seed(args.seed)
     preset: Preset = pick_preset(args.style, seed) if args.preset is None else args.preset
@@ -135,6 +159,9 @@ def _generate(args: argparse.Namespace) -> int:
     if args.seed is None:
         summary += f" (pass --seed {seed} with the same options to make it again)"
     print(summary)
+    reminder = None if args.drum_map else _past_the_pads(pattern)  # a map was made for its kit
+    if reminder:
+        print(reminder)
     return 0
 
 
@@ -179,7 +206,10 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
         "--bars",
         type=whole_number(1, MAX_BARS),
         default=DEFAULT_BARS,
-        help=f"length in bars; every 4th bar gets a fill (default {DEFAULT_BARS})",
+        help=(
+            f"length in bars; every 4th bar gets a fill, but in jersey-club "
+            f"(default {DEFAULT_BARS})"
+        ),
     )
     parser.add_argument(
         "--bpm",

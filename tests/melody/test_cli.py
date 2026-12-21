@@ -88,7 +88,7 @@ def test_scales_names_every_style_that_chooses_each(capsys: pytest.CaptureFixtur
     column = header.index("STYLES")
     listed = {scale: set(row[column:].split(", ")) for scale, row in zip(SCALES, rows, strict=True)}
 
-    for style in Style:
+    for style in MELODY_STYLES:
         for scale in MELODY_STYLES[style].scales:
             assert style.value in listed[scale]
 
@@ -111,7 +111,7 @@ def test_generate_in_a_style(here: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert sum(message.time for message in track(file)) == 16 * TICKS_PER_BEAT
 
 
-@pytest.mark.parametrize("style", list(Style))
+@pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_style_plays_at_its_drums_tempo(here: Path, style: Style) -> None:
     melody("generate", "--key", "A minor", "--style", style.value, "--seed", "1")
     tempos = {preset.default_tempo for preset in presets_for(style)}
@@ -397,7 +397,16 @@ def test_generate_reports_a_folder_it_cannot_make(
         ("--key", "H", "unknown tonic 'H'"),
         ("--key", "C lydian", "unknown scale 'lydian'; choose one of: major, minor"),
         ("--key", "", "'' is not a key like 'F# minor' or 'C phrygian'"),
-        ("--style", "dubstep", "unknown style 'dubstep'; choose one of: boom-bap, trap"),
+        (
+            "--style",
+            "dubstep",
+            "unknown style 'dubstep'; choose one of: boom-bap, trap, drill, lofi\n",
+        ),
+        (
+            "--style",
+            "Jersey Club",
+            "melodies have no jersey-club style; choose one of: boom-bap, trap",
+        ),
         ("--bars", "5", "must be 4 or 8, not 5"),
         ("--bars", "16", "must be 4 or 8, not 16"),
         ("--bars", "four", "'four' is not a whole number"),

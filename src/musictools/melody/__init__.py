@@ -13,11 +13,18 @@ from musictools.melody.phrase import PHRASE_BARS, Form, generate_phrase, home_pi
 from musictools.melody.pitch import chord_pitch_classes, stable_pitch_classes, walk
 from musictools.melody.rhythm import BEATS_PER_BAR, Grid, note_lengths, onsets
 from musictools.melody.settings import MotifSettings
-from musictools.melody.styles import MELODY_STYLES, Melody, MelodyStyle, generate_melody
+from musictools.melody.styles import (
+    MELODY_STYLE_NAMES,
+    MELODY_STYLES,
+    Melody,
+    MelodyStyle,
+    generate_melody,
+)
 
 __all__ = [
     "BEATS_PER_BAR",
     "MELODY_STYLES",
+    "MELODY_STYLE_NAMES",
     "PHRASE_BARS",
     "Form",
     "Grid",

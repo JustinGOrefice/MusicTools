@@ -225,7 +225,7 @@ def test_the_bass_is_mostly_the_root(style: Style) -> None:
         for note in line.clip.notes
     ]
 
-    assert sum(on_root) / len(on_root) > 0.65  # 72% for drill to 83% for trap
+    assert sum(on_root) / len(on_root) > 0.6  # 64% for West Coast to 90% for crunk
 
 
 def test_moves_come_most_often_at_the_end_of_a_bar() -> None:
@@ -300,10 +300,9 @@ def test_a_step_leads_into_the_next_root() -> None:
         assert pitches == [28, 32, 30, 32]
 
 
-@pytest.mark.parametrize(("style", "favoured"), [(Style.TRAP, "octave"), (Style.DRILL, "step"),
-                                                (Style.LOFI, "fifth")])  # fmt: skip
-def test_each_style_moves_most_the_way_it_favours(style: Style, favoured: str) -> None:
-    kinds = [
+def moves_in(style: Style) -> list[str]:
+    """The kind of each note off the root, over every preset of a style, in F# minor."""
+    return [
         "octave" if note.pitch == 42 else "fifth" if note.pitch == 37 else "step"
         for preset in PRESETS
         if preset.style is style
@@ -312,20 +311,31 @@ def test_each_style_moves_most_the_way_it_favours(style: Style, favoured: str) -
         if note.pitch != 30
     ]
 
-    assert kinds.count(favoured) / len(kinds) > 0.45  # 0.51 to 0.57; a third if all were even
+
+@pytest.mark.parametrize(("style", "favoured"), [
+    (Style.TRAP, "octave"), (Style.DRILL, "step"), (Style.LOFI, "fifth"), (Style.CRUNK, "octave"),
+    (Style.MEMPHIS, "octave"), (Style.ELECTRO, "octave"), (Style.JERSEY_CLUB, "fifth"),
+])  # fmt: skip
+def test_each_style_moves_most_the_way_it_favours(style: Style, favoured: str) -> None:
+    kinds = moves_in(style)
+    shares = {kind: kinds.count(kind) / len(kinds) for kind in ("octave", "fifth", "step")}
+
+    assert max(shares, key=shares.__getitem__) == favoured
+    assert shares[favoured] > 0.42  # 0.45 for Memphis to 0.71 for crunk; a third if even
 
 
-def test_boom_bap_moves_by_fifths_and_steps_more_than_octaves() -> None:
-    kinds = [
-        "octave" if note.pitch == 42 else "other"
-        for preset in PRESETS
-        if preset.style is Style.BOOM_BAP
-        for line in lines(preset, F_SHARP_MINOR, bars=8)
-        for note in line.clip.notes
-        if note.pitch != 30
-    ]
+@pytest.mark.parametrize(("style", "favoured", "rarest"), [
+    (Style.BOOM_BAP, ("fifth", "step"), "octave"),
+    (Style.WEST_COAST, ("octave", "step"), "fifth"),
+    (Style.BOUNCE, ("octave", "fifth"), "step"),
+])  # fmt: skip
+def test_styles_that_favour_two_moves_make_both_and_rarely_the_third(
+    style: Style, favoured: tuple[str, str], rarest: str
+) -> None:
+    kinds = moves_in(style)
 
-    assert kinds.count("octave") / len(kinds) < 0.27  # 0.19; a third if all were even
+    assert min(kinds.count(kind) for kind in favoured) / len(kinds) > 0.3  # 0.33 to 0.44
+    assert kinds.count(rarest) / len(kinds) < 0.27  # 0.17 to 0.20; a third if all were even
 
 
 def test_a_fifth_the_key_lacks_is_not_played() -> None:
@@ -415,6 +425,20 @@ def test_trap_jumps_octaves_drill_steps_and_lofi_falls_to_the_fifth() -> None:
     assert drill.steps > max(drill.octaves, drill.fifths)
     assert lofi.fifths > max(lofi.octaves, lofi.steps)
     assert drill.moves > trap.moves
+
+
+def test_the_styles_from_15_play_their_bass_their_own_way() -> None:
+    west_coast, crunk, memphis, bounce, electro, jersey_club = (
+        BASS_STYLES[style]
+        for style in (Style.WEST_COAST, Style.CRUNK, Style.MEMPHIS, Style.BOUNCE,
+                      Style.ELECTRO, Style.JERSEY_CLUB)
+    )  # fmt: skip
+
+    assert west_coast.moves == max(settings.moves for settings in BASS_STYLES.values())
+    assert crunk.steps == 0  # an 808 that jumps, never walks
+    assert crunk.density == max(settings.density for settings in BASS_STYLES.values())
+    assert memphis.hold > 0.8  # few, long notes
+    assert max(bounce.hold, electro.hold, jersey_club.hold) < 0.5  # short and punchy
 
 
 @pytest.mark.parametrize(

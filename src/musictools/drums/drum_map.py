@@ -63,9 +63,18 @@ GENERAL_MIDI = DrumMap(
         Instrument.MID_TOM: 48,
         Instrument.CRASH: 49,
         Instrument.HIGH_TOM: 50,
+        Instrument.TAMBOURINE: 54,  # past the 16 pads of a stock kit, as are the next two
+        Instrument.COWBELL: 56,
+        Instrument.SHAKER: 70,  # maracas
     }
 )
-"""The General MIDI drum notes, which most stock kits follow."""
+"""The General MIDI drum notes, which most stock kits follow.
+
+The first eleven fit the 16 pads a Drum Rack shows, C1 (36) to D#2 (51). Tambourine,
+cowbell and shaker are at their own General MIDI notes, past those pads."""
+
+PADS = range(36, 52)
+"""The notes of the 16 pads a Drum Rack shows at first, C1 to D#2."""
 
 
 def load_drum_map(path: str | PathLike[str]) -> DrumMap:

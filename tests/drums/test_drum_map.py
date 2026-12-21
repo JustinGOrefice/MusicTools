@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from musictools.drums import GENERAL_MIDI, DrumMap, Instrument, load_drum_map
+from musictools.drums import GENERAL_MIDI, PADS, DrumMap, Instrument, load_drum_map
 
 KICK, SNARE, HAT = Instrument.KICK, Instrument.SNARE, Instrument.CLOSED_HAT
 
@@ -15,11 +15,19 @@ def test_general_midi_covers_every_instrument() -> None:
     assert GENERAL_MIDI[HAT] == 42
     assert GENERAL_MIDI[Instrument.OPEN_HAT] == 46
     assert GENERAL_MIDI[Instrument.CRASH] == 49
+    assert GENERAL_MIDI[Instrument.TAMBOURINE] == 54
+    assert GENERAL_MIDI[Instrument.COWBELL] == 56
+    assert GENERAL_MIDI[Instrument.SHAKER] == 70  # maracas
 
 
-def test_general_midi_fits_a_16_pad_kit() -> None:
-    # Ableton's Drum Rack shows 16 pads from C1 (36) to D#2 (51).
-    assert all(36 <= note <= 51 for _, note in GENERAL_MIDI.notes)
+def test_general_midi_fits_a_16_pad_kit_but_for_hand_percussion() -> None:
+    # Ableton's Drum Rack shows 16 pads from C1 (36) to D#2 (51). The hand percussion
+    # #15 added keeps its General MIDI notes, past them.
+    hand = {Instrument.TAMBOURINE, Instrument.COWBELL, Instrument.SHAKER}
+    outside = {instrument for instrument, note in GENERAL_MIDI.notes if note not in PADS}
+
+    assert range(36, 52) == PADS
+    assert outside == hand
 
 
 def test_a_map_takes_numbers_or_note_names() -> None:
@@ -59,10 +67,13 @@ def write(tmp_path: Path, text: str) -> Path:
 
 
 def test_load_a_custom_map(tmp_path: Path) -> None:
-    path = write(tmp_path, '# my kit\nkick = 48\nsnare = "D2"\nhat = "F#2"\nopen-hat = 58\n')
+    path = write(
+        tmp_path, '# my kit\nkick = 48\nsnare = "D2"\nhat = "F#2"\nopen-hat = 58\ncowbell = "D#2"\n'
+    )
     drum_map = load_drum_map(path)
 
-    assert drum_map == DrumMap({KICK: 48, SNARE: 50, HAT: 54, Instrument.OPEN_HAT: 58})
+    assert drum_map == DrumMap({KICK: 48, SNARE: 50, HAT: 54, Instrument.OPEN_HAT: 58,
+                                Instrument.COWBELL: 51})  # fmt: skip
     assert drum_map.missing([KICK, Instrument.CLAP]) == [Instrument.CLAP]
 
 
@@ -70,7 +81,7 @@ def test_load_a_custom_map(tmp_path: Path) -> None:
     ("text", "error", "message"),
     [
         ("kick = ", ValueError, r"kit\.toml: not valid TOML"),
-        ("cowbell = 56", ValueError, r"kit\.toml: unknown instrument 'cowbell'; choose one of"),
+        ("gong = 56", ValueError, r"kit\.toml: unknown instrument 'gong'; choose one of"),
         ("kick = 200", ValueError, r"kit\.toml: kick: note must be from 0 to 127"),
         ("kick = true", TypeError, r"kit\.toml: kick: a note must be"),
         ("kick = 36.5", TypeError, r"kit\.toml: kick: a note must be"),

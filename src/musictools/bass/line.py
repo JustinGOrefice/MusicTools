@@ -111,10 +111,23 @@ BASS_STYLES = {
     Style.TRAP: BassSettings(density=0.9, hold=0.8, moves=0.15, octaves=2),
     Style.DRILL: BassSettings(density=0.85, hold=0.9, moves=0.25, steps=2),
     Style.LOFI: BassSettings(density=0.7, hold=0.7, moves=0.2, fifths=2),
+    Style.WEST_COAST: BassSettings(density=0.9, hold=0.7, moves=0.35, octaves=2, steps=2),
+    Style.CRUNK: BassSettings(density=0.95, hold=0.7, moves=0.1, octaves=2, steps=0),
+    Style.MEMPHIS: BassSettings(density=0.75, hold=0.85, moves=0.15, octaves=2),
+    Style.BOUNCE: BassSettings(density=0.8, hold=0.35, moves=0.3, octaves=2, fifths=2),
+    Style.ELECTRO: BassSettings(density=0.9, hold=0.3, moves=0.3, octaves=2),
+    Style.JERSEY_CLUB: BassSettings(density=0.85, hold=0.35, moves=0.15, fifths=2),
 }
 """How the bass plays over each style's drums: boom bap short and walking to the next
-root, trap held with octave jumps, drill held longest and moving most, by steps, and
-lo-fi sparser, falling to the fifth."""
+root, trap held with octave jumps, drill held longest, moving by steps, and lo-fi
+sparser, falling to the fifth.
+
+West Coast plays a funk line, held and moving most, by octaves and steps. Crunk plays
+on nearly every kick and leaves the root rarely, to jump an octave or to the fifth, never
+by step. Memphis holds a few
+long notes, now and then an octave up. Bounce is short and punchy, moving to the fifth
+and the octave. Electro is a staccato synth line jumping octaves. Jersey club plays short
+notes on most of its five kicks, now and then to the fifth."""
 
 
 @dataclass(frozen=True, slots=True)

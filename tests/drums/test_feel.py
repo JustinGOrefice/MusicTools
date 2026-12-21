@@ -24,6 +24,7 @@ from musictools.drums import (
     nudge,
     parse_pattern,
     play_preset,
+    presets_for,
     repeat,
     rolls,
     swing,
@@ -288,9 +289,31 @@ def test_a_neutral_feel_changes_nothing() -> None:
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
 def test_same_seed_same_pattern_and_different_seeds_differ(preset: Preset) -> None:
     feel = STYLE_FEELS[preset.style]
+    first = apply_feel(preset.pattern, feel, 11, 8)
 
-    assert apply_feel(preset.pattern, feel, 11, 4) == apply_feel(preset.pattern, feel, 11, 4)
-    assert apply_feel(preset.pattern, feel, 11, 4) != apply_feel(preset.pattern, feel, 12, 4)
+    assert apply_feel(preset.pattern, feel, 11, 8) == first
+    # Electro's feel draws nothing but its fills, so two seeds can agree, but not all.
+    assert any(apply_feel(preset.pattern, feel, seed, 8) != first for seed in range(12, 20))
+
+
+@pytest.mark.parametrize("preset", presets_for(Style.ELECTRO), ids=lambda p: p.name)
+def test_electro_plays_a_preset_as_written_like_an_808(preset: Preset) -> None:
+    # No swing, no nudges and no velocities but the two written: only fills change it.
+    for seed in range(10):
+        assert apply_feel(preset.pattern, STYLE_FEELS[Style.ELECTRO], seed) == preset.pattern
+
+
+@pytest.mark.parametrize("preset", presets_for(Style.ELECTRO), ids=lambda p: p.name)
+def test_electro_fills_stay_at_the_808s_two_levels(preset: Preset) -> None:
+    velocities = {
+        hit.velocity
+        for seed in range(30)
+        for bars in (4, 8)
+        for _, hits in play_preset(preset, seed, bars).tracks
+        for hit in hits
+    }
+
+    assert velocities == {NORMAL, ACCENT}
 
 
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.name)
@@ -320,6 +343,37 @@ def test_each_style_has_a_sensible_default_feel() -> None:
     assert lofi.swing >= boom_bap.swing
     assert lofi.timing_spread > boom_bap.timing_spread
     assert all(s < b for s, b in zip(lofi.levels, boom_bap.levels, strict=True))
+
+
+def test_the_styles_from_15_have_the_feels_their_grooves_need() -> None:
+    boom_bap, trap, drill = (STYLE_FEELS[s] for s in (Style.BOOM_BAP, Style.TRAP, Style.DRILL))
+    west_coast, crunk = STYLE_FEELS[Style.WEST_COAST], STYLE_FEELS[Style.CRUNK]
+    memphis, bounce = STYLE_FEELS[Style.MEMPHIS], STYLE_FEELS[Style.BOUNCE]
+    electro, jersey_club = STYLE_FEELS[Style.ELECTRO], STYLE_FEELS[Style.JERSEY_CLUB]
+
+    assert 50 < west_coast.swing < boom_bap.swing  # laid back by its tempo more than swing
+    assert west_coast.timing_spread > 0
+    assert west_coast.rolls == bounce.rolls == 0  # bounce writes its rolls into the pattern
+    assert crunk.swing == jersey_club.swing == 50
+    assert crunk.timing_spread == memphis.timing_spread == jersey_club.timing_spread == 0
+    assert 50 < memphis.swing < boom_bap.swing
+    assert 0 < memphis.rolls < drill.rolls
+    assert 0 < crunk.rolls < trap.rolls
+    assert 50 < bounce.swing < boom_bap.swing
+    # the 808 itself: straight, on the grid, at two levels, normal and accent
+    assert electro == Feel(levels=(NORMAL, NORMAL, ACCENT))
+    assert not jersey_club.fills
+
+
+@pytest.mark.parametrize("preset", presets_for(Style.JERSEY_CLUB), ids=lambda p: p.name)
+def test_jersey_club_keeps_its_five_kicks_in_every_bar_however_long(preset: Preset) -> None:
+    five = {Fraction(0), Fraction(1), Fraction(2), Fraction(11, 4), Fraction(7, 2)}
+    for seed in range(10):
+        played = play_preset(preset, seed, 8)
+        # kicks louder than a ghost, which step notation prints as o up to velocity 75
+        kicks = [hit.position for hit in played.hits(Instrument.KICK) if hit.velocity > 75]
+        for bar in range(8):
+            assert {kick - 4 * bar for kick in kicks if 4 * bar <= kick < 4 * bar + 4} == five
 
 
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.name)
