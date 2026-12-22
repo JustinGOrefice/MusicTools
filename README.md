@@ -174,12 +174,12 @@ even when the style chose the scale from a tonic alone.
 | Option | Default | |
 | --- | --- | --- |
 | `--key KEY` | (needed) | A key such as `"F# minor"`, `"C phrygian"` or `Bbm`. With `--style`, a tonic alone, like `F#`, lets the seed choose one of the style's scales. |
-| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast`, `crunk`, `memphis`, `bounce` or `electro`: the register, rhythm, forms and feel |
+| `--style STYLE` | none | `boom-bap`, `trap`, `drill`, `lofi`, `west-coast`, `crunk`, `memphis`, `bounce`, `electro` or `jersey-club`: the register, rhythm, forms and feel |
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
 | `--octave N` | the style's | Where the range starts: the tonic in this octave, -2 to 8, numbered as in Live, where middle C is C3. Variations can go up to an octave past the range. |
-| `--density SHARE` | the style's | The share of the rhythm's grid steps that start a note, above 0 to 1 |
+| `--density SHARE` | the style's | The share of the rhythm's grid steps open to notes that start one, above 0 to 1. In `jersey-club`, 6 of the 16 steps in a bar are open. |
 | `--seed N` | a new one, printed | Any whole number from 0 |
 | `--count N` | 1 | How many melodies, 1 to 100: see [Several at once](#several-at-once) |
 | `--out PATH` | `KEY-STYLE-SEED.mid` | A path ending in `.mid` names the file. Anything else is a folder, made if it is not there, that the melodies go in under their names. |
@@ -208,9 +208,8 @@ again. If any of the files is already there, none is written without `--force`.
 
 ### Melody styles
 
-Melodies come in nine of the drum styles: boom bap, trap, drill, lo-fi, West Coast,
-crunk, Memphis, bounce and electro. `--style` refuses the other, which has drums and
-808 lines but no melody style yet.
+Melodies come in every drum style: boom bap, trap, drill, lo-fi, West Coast, crunk,
+Memphis, bounce, electro and Jersey club.
 
 | Style | Scales a tonic chooses from | Register | Rhythm | Feel |
 | --- | --- | --- | --- | --- |
@@ -223,14 +222,15 @@ crunk, Memphis, bounce and electro. `--style` refuses the other, which has drums
 | `memphis` | Phrygian, minor | Mid: octave 3, from the tonic up to the minor sixth; further over `--chords` | Half time: 8ths, about 3 notes a bar, short and often repeated; one riff three times, then with a new ending | Swung with the drums (54%), which moves only 16ths: notes start on straight 8ths |
 | `bounce` | minor pentatonic, minor | High: octave 4 | A looping bell arpeggio: 8ths, about 6 notes a bar, short, running up and down through the chord | Straight: the drums' light swing moves only 16ths |
 | `electro` | minor, Phrygian | Mid: the tonic in octave 3 | A sequenced riff: 16ths in full time, about 8 notes a bar, any step as likely as the beat, nearly every note cut short | Straight and on the grid, like the drums |
+| `jersey-club` | minor, minor pentatonic | Mid: the tonic in octave 3 | Full time: 16ths, about 4 short stabs a bar, starting with the first four of the five kicks or an 8th after the first two, many repeated | Straight, like the drums |
 | (none) | the key's own | Mid | 16ths, about 6 notes a bar, mostly steps | Straight |
 
 The seed also picks one of the style's forms, the order its four sections play in:
 
 | Form | Plays | Styles |
 | --- | --- | --- |
-| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, crunk, Memphis, bounce, electro |
-| `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast, bounce |
+| `AAAB` | The motif three times, then a new ending | boom bap, trap, drill, crunk, Memphis, bounce, electro, Jersey club |
+| `ABAB` | The motif and a new ending, twice | boom bap, drill, lo-fi, West Coast, bounce, Jersey club |
 | `AA'AA''` | The motif, a variation, the motif, another variation | trap, lo-fi, West Coast, crunk, electro |
 
 A variation moves the motif up or down a scale step or two, or an octave, or leaves a
@@ -253,17 +253,24 @@ rhythm: the new ending changes one bar, and each variation one at most. In the o
 styles, the two bars of a section each have a rhythm of their own. A 4-bar melody's
 sections are a bar long, so there it makes no difference.
 
+A Jersey club melody plays with the kicks. Its stabs start only with the first four of
+the five, on 1, 2, 3 and the a of 3, or on the and of 1 or the and of 2, the only places
+between the kicks an 8th clear of them. So no stab lands a 16th from a kick, where it
+would sound like a flam, and the and of 4 is left to the kick and the 808. About two
+thirds of the stabs start with a kick. `--density` counts only those six 16ths in each
+bar, so the style's 0.7 starts about 4 notes a bar.
+
 ### Keys and scales
 
 ```
 $ uv run musictools melody scales
 SCALE             IN C               STYLES
 major             C D E F G A B      lofi
-minor             C D Eb F G Ab Bb   drill, crunk, memphis, bounce, electro
+minor             C D Eb F G Ab Bb   drill, crunk, memphis, bounce, electro, jersey-club
 harmonic minor    C D Eb F G Ab B    trap, drill, crunk
 dorian            C D Eb F G A Bb    boom-bap, lofi, west-coast
 phrygian          C Db Eb F G Ab Bb  trap, memphis, electro
-minor pentatonic  C Eb F G Bb        boom-bap, west-coast, bounce
+minor pentatonic  C Eb F G Bb        boom-bap, west-coast, bounce, jersey-club
 major pentatonic  C D E G A
 blues             C Eb F Gb G Bb
 ```
@@ -340,6 +347,10 @@ which notes stab and which ring on.
 An electro riff's notes are short, as a step sequencer's gate makes them: about half last
 a 32nd note, 65 ms at the style's 115 BPM. Play it on a synth with a fast attack, such as
 a pluck or a short lead. On a pad with a slow attack, the shortest notes may barely sound.
+
+Four in five notes of a Jersey club melody stop before the next one starts, and about
+half last a 16th or less, so play it on a short sound, such as a pluck, a stab or a vocal
+chop in Simpler. A long release can smear the kicks.
 
 ## 808 bass lines
 

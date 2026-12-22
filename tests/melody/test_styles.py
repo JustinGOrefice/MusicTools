@@ -8,7 +8,7 @@ from statistics import mean
 
 import pytest
 
-from musictools.drums import STYLE_FEELS, Style, presets_for
+from musictools.drums import GHOST, STYLE_FEELS, Instrument, Preset, Style, presets_for
 from musictools.feel import swing_time
 from musictools.melody import (
     MELODY_STYLE_NAMES,
@@ -22,6 +22,7 @@ from musictools.melody import (
     home_pitch_classes,
 )
 from musictools.melody.phrase import VARIATION_ROOM
+from musictools.melody.rhythm import open_steps
 from musictools.melody.styles import _rejoined
 from musictools.midi import TICKS_PER_BEAT, Clip, Note, midi_bytes
 from musictools.theory import (
@@ -40,23 +41,17 @@ SEEDS = range(60)
 DEFAULT = MotifSettings()
 
 
-def test_melodies_come_in_the_four_first_styles_and_five_of_the_newer_ones() -> None:
-    # Jersey club, the last of the styles #15 added, is a drum style; no melody comes in it yet.
+def test_melodies_come_in_every_drum_style() -> None:
+    # a new drum style needs a melody style too, or `melody generate --style` would take
+    # it and fail with a KeyError
+    assert set(MELODY_STYLES) == set(Style)
     assert list(MELODY_STYLES) == [
         Style.TRAP, Style.BOOM_BAP, Style.DRILL, Style.LOFI, Style.WEST_COAST, Style.CRUNK,
-        Style.MEMPHIS, Style.BOUNCE, Style.ELECTRO,
+        Style.MEMPHIS, Style.BOUNCE, Style.ELECTRO, Style.JERSEY_CLUB,
     ]  # fmt: skip
     assert MELODY_STYLE_NAMES == (
-        "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro"
+        "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro, jersey-club"
     )
-
-
-@pytest.mark.parametrize("style", [style for style in Style if style not in MELODY_STYLES])
-def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
-    names = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro"
-    message = f"melodies have no {style} style; choose one of: {names}$"
-    with pytest.raises(ValueError, match=message):
-        generate_melody(style, "F# minor", 1)
 
 
 @pytest.mark.parametrize(
@@ -71,6 +66,7 @@ def test_a_style_with_no_melody_settings_is_refused(style: Style) -> None:
         (Style.MEMPHIS, {PHRYGIAN, NATURAL_MINOR}),
         (Style.BOUNCE, {MINOR_PENTATONIC, NATURAL_MINOR}),
         (Style.ELECTRO, {NATURAL_MINOR, PHRYGIAN}),
+        (Style.JERSEY_CLUB, {NATURAL_MINOR, MINOR_PENTATONIC}),
     ],
 )
 def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
@@ -78,7 +74,9 @@ def test_each_style_has_its_scales(style: Style, scales: set[object]) -> None:
 
 
 def notes_a_bar(settings: MotifSettings) -> float:
-    return settings.density * settings.grid.steps_per_bar
+    """About how many notes start in a bar: a share of the grid's steps there where the
+    settings let a note start."""
+    return settings.density * len(open_steps(F(4), settings.grid, settings.starts_on))
 
 
 def test_trap_is_sparse_high_and_repeats_notes() -> None:
@@ -89,6 +87,9 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
     assert trap.repeats > DEFAULT.repeats
 
 
+# Bounce starts as many notes a bar as boom bap, on twice the share of half the steps, and
+# electro more, on 16ths. Jersey club starts fewer, on 16ths too, but at 140 BPM against
+# 90, more a second.
 @pytest.mark.parametrize(
     ("style", "grid"),
     [
@@ -100,11 +101,7 @@ def test_trap_is_sparse_high_and_repeats_notes() -> None:
         (Style.MEMPHIS, Grid.EIGHTH),
     ],
 )
-def test_every_style_but_bounce_and_electro_moves_slower_than_boom_bap(
-    style: Style, grid: Grid
-) -> None:
-    # bounce starts as many notes a bar as boom bap, on twice the share of half the steps,
-    # and electro more, on 16ths
+def test_the_other_styles_move_slower_than_boom_bap(style: Style, grid: Grid) -> None:
     settings = MELODY_STYLES[style].motif
 
     assert settings.grid is grid
@@ -471,6 +468,108 @@ def test_electro_sits_mid_between_the_tonic_in_octave_3_and_an_octave_up() -> No
     assert 0 < mean(above) < 12  # measured 5.4 to 5.6 semitones above the tonic
 
 
+JERSEY_KICKS = (F(0), F(1), F(2), F(11, 4), F(7, 2))
+"""Where Jersey club's five kicks fall in every bar: 1, 2, 3, the a of 3 and the and of 4."""
+
+
+def test_jersey_club_plays_short_repeated_notes_on_16ths_in_the_mid_register() -> None:
+    jersey_club = MELODY_STYLES[Style.JERSEY_CLUB]
+    settings = jersey_club.motif
+    # electro's riff is cut shorter still, as a step sequencer's gate cuts every note
+    others = [
+        style.motif
+        for name, style in MELODY_STYLES.items()
+        if name not in {Style.JERSEY_CLUB, Style.ELECTRO}
+    ]
+
+    assert settings.grid is Grid.SIXTEENTH
+    assert settings.octave == MELODY_STYLES[Style.BOOM_BAP].motif.octave
+    assert settings.octave < MELODY_STYLES[Style.TRAP].motif.octave
+    assert settings.octave < MELODY_STYLES[Style.WEST_COAST].motif.octave
+    assert settings.repeats > DEFAULT.repeats
+    assert settings.largest_leap == 12
+    assert all(settings.staccato > other.staccato for other in others)
+    assert 4 <= notes_a_bar(settings) <= 5  # 0.7 of the 6 places a stab can start
+    assert set(jersey_club.forms) == {Form.AAAB, Form.ABAB}
+
+
+def test_only_jersey_club_limits_where_its_notes_start() -> None:
+    assert DEFAULT.starts_on == ()
+    assert MELODY_STYLES[Style.JERSEY_CLUB].motif.starts_on
+    assert not any(
+        style.motif.starts_on
+        for name, style in MELODY_STYLES.items()
+        if name is not Style.JERSEY_CLUB
+    )
+
+
+def from_the_nearest_kick(time: Fraction) -> Fraction:
+    """How far a time in a bar is from the nearest Jersey club kick, the next bar's first
+    included."""
+    return min(abs(time - kick) for kick in (*JERSEY_KICKS, F(4)))
+
+
+@pytest.mark.parametrize("preset", presets_for(Style.JERSEY_CLUB), ids=lambda preset: preset.name)
+def test_jersey_club_starts_its_stabs_with_the_first_four_kicks_of_its_drums(
+    preset: Preset,
+) -> None:
+    starts_on = set(MELODY_STYLES[Style.JERSEY_CLUB].motif.starts_on)
+    kicks = [hit.position for hit in preset.pattern.hits(Instrument.KICK) if hit.velocity != GHOST]
+    for bar in range(preset.pattern.bars):
+        in_bar = sorted(kick - 4 * bar for kick in kicks if 4 * bar <= kick < 4 * (bar + 1))
+
+        assert in_bar == list(JERSEY_KICKS)
+        assert starts_on & set(in_bar) == set(in_bar[:4])  # the and of 4 is the kick's and 808's
+    # the others are the only places between the kicks an 8th clear of them
+    assert {time for time in starts_on - set(JERSEY_KICKS)} == {
+        F(k, 4) for k in range(16) if from_the_nearest_kick(F(k, 4)) == F(1, 2)
+    }
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+@pytest.mark.parametrize("chords", [None, "i VI III VII", "i iv"])
+def test_no_jersey_club_stab_starts_a_16th_from_a_kick(bars: int, chords: str | None) -> None:
+    starts_on = MELODY_STYLES[Style.JERSEY_CLUB].motif.starts_on
+    for seed in SEEDS:
+        melody = generate_melody(Style.JERSEY_CLUB, "F#", seed, bars=bars, chords=chords)
+
+        # the feel is straight and tight, so a note starts exactly where it was placed
+        assert all(note.start % 4 in starts_on for note in melody.clip.notes)
+        assert all(from_the_nearest_kick(note.start % 4) != F(1, 4) for note in melody.clip.notes)
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_most_jersey_club_stabs_start_with_a_kick(bars: int) -> None:
+    melodies = [generate_melody(Style.JERSEY_CLUB, "F#", seed, bars=bars) for seed in SEEDS]
+    starts = [note.start for melody in melodies for note in melody.clip.notes]
+    kicks_a_bar = [
+        sum(4 * bar + kick in melody_starts for kick in JERSEY_KICKS[:4])
+        for melody in melodies
+        for melody_starts in [{note.start for note in melody.clip.notes}]
+        for bar in range(bars)
+    ]
+
+    assert mean(start % 4 in JERSEY_KICKS for start in starts) > 0.6  # about 68%
+    assert mean(kicks_a_bar) > 2.5  # of the four it can play with, about 2.8
+
+
+def rest_share(style: Style, bars: int) -> float:
+    """The share of the style's notes that stop before the next one starts."""
+    melodies = [generate_melody(style, "F#", seed, bars=bars) for seed in SEEDS]
+    return mean(b.start > a.end for melody in melodies for a, b in pairwise(melody.clip.notes))
+
+
+@pytest.mark.parametrize("bars", [4, 8])
+def test_jersey_club_stabs_stop_short_more_than_any_style_but_electro(bars: int) -> None:
+    jersey_club = rest_share(Style.JERSEY_CLUB, bars)
+
+    assert jersey_club > 0.75  # about 80%
+    for style in MELODY_STYLES:
+        if style not in {Style.JERSEY_CLUB, Style.ELECTRO}:
+            assert jersey_club > rest_share(style, bars)  # boom bap's, the next, is 64%
+    assert rest_share(Style.ELECTRO, bars) > jersey_club  # 98%, as a sequencer's gate cuts
+
+
 @pytest.mark.parametrize("bars", [4, 8])
 @pytest.mark.parametrize("style", list(MELODY_STYLES))
 def test_a_melody_is_its_length_in_its_key_and_resolves(style: Style, bars: int) -> None:
@@ -523,6 +622,17 @@ def test_a_known_set_of_melodies_comes_out_the_same_in_every_run() -> None:
     assert digest.hexdigest() == "7d6b89e05ec6845a73fd150902a54013a315fe4a6fc548481cc690a78e947dcf"
 
 
+def test_jersey_club_plays_the_six_melodies_picked_by_ear() -> None:
+    # Jersey club's rhythm was picked by listening to the six melodies `melody generate
+    # --key F# --style jersey-club --bars 8 --seed 1 --count 6` writes with it. A change
+    # that moves their notes needs listening to again before this digest is updated.
+    digest = hashlib.sha256()
+    for seed in range(1, 7):
+        digest.update(midi_bytes(generate_melody(Style.JERSEY_CLUB, "F#", seed, bars=8).clip))
+
+    assert digest.hexdigest() == "3af1941fb4869aac42121a9226b19c4983c40a5fceeead39be7060c48108d94a"
+
+
 def test_the_same_seed_gives_the_same_melody() -> None:
     for style in MELODY_STYLES:
         first = generate_melody(style, "E", 9, bars=8)
@@ -544,13 +654,14 @@ def test_the_same_seed_gives_the_same_melody() -> None:
         (Style.MEMPHIS, F(1, 2)),
         (Style.BOUNCE, F(1, 2)),
         (Style.ELECTRO, F(1, 4)),
+        (Style.JERSEY_CLUB, F(1, 4)),
     ],
 )
 def test_these_styles_start_every_note_on_their_grid(
     style: Style, step: Fraction, bars: int, chords: str | None
 ) -> None:
-    # trap, drill, crunk and electro are straight; Memphis's and bounce's drums swing
-    # lightly, which moves only 16ths, and no note of theirs starts on one
+    # trap, drill, crunk, electro and Jersey club are straight; Memphis's and bounce's drums
+    # swing lightly, which moves only 16ths, and no note of theirs starts on one
     for seed in SEEDS:
         melody = generate_melody(style, "C", seed, bars=bars, chords=chords)
 

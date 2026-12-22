@@ -6,10 +6,11 @@ from statistics import mean
 import pytest
 
 from musictools.melody import Grid, note_lengths, onsets
-from musictools.melody.rhythm import is_strong_beat, metric_strength
+from musictools.melody.rhythm import is_strong_beat, metric_strength, open_steps
 
 F = Fraction
 SEEDS = range(300)
+JERSEY_CLUB = (0, F(1, 2), 1, F(3, 2), 2, F(11, 4))  # where its stabs start in each bar
 
 
 @pytest.mark.parametrize(
@@ -81,6 +82,57 @@ def test_density_is_the_share_of_steps_with_a_note(density: float) -> None:
     counts = [len(onsets(Random(seed), 2, Grid.SIXTEENTH, density, 0.3)) for seed in SEEDS]
 
     assert mean(counts) == pytest.approx(32 * density, abs=0.5)
+
+
+def test_open_steps_keep_only_the_times_named_in_every_bar() -> None:
+    assert open_steps(F(8), Grid.SIXTEENTH, JERSEY_CLUB) == [
+        *JERSEY_CLUB,
+        *(4 + time for time in JERSEY_CLUB),
+    ]
+    assert open_steps(F(4), Grid.EIGHTH, (0, F(1, 2), 3)) == [0, F(1, 2), 3]
+    assert open_steps(F(4), Grid.EIGHTH) == [F(k, 2) for k in range(8)]
+
+
+@pytest.mark.parametrize("grid", list(Grid))
+@pytest.mark.parametrize("bars", [1, 2])
+def test_onsets_start_only_at_the_times_named(grid: Grid, bars: int) -> None:
+    named = tuple(k * grid.step for k in range(0, grid.steps_per_bar, 2))  # every other step
+    for seed in SEEDS:
+        starts = onsets(Random(seed), bars, grid, 0.5, 0.5, starts_on=named)
+
+        assert len(starts) >= 2
+        assert all(a < b for a, b in pairwise(starts))
+        assert all(start % 4 in named for start in starts)
+
+
+def test_full_density_starts_a_note_at_every_time_named() -> None:
+    assert onsets(Random(1), 1, Grid.SIXTEENTH, 1, 0.35, starts_on=JERSEY_CLUB) == list(JERSEY_CLUB)
+
+
+@pytest.mark.parametrize("density", [0.25, 0.5, 0.75])
+def test_density_is_then_the_share_of_the_times_named(density: float) -> None:
+    counts = [
+        len(onsets(Random(seed), 2, Grid.SIXTEENTH, density, 0.3, starts_on=JERSEY_CLUB))
+        for seed in SEEDS
+    ]
+
+    assert mean(counts) == pytest.approx(12 * density, abs=0.5)  # 6 times in each bar
+
+
+def test_the_lowest_density_takes_the_only_two_times_named() -> None:
+    for seed in range(20):
+        starts = onsets(Random(seed), 1, Grid.EIGHTH, 1e-9, 0.5, starts_on=(F(1, 2), F(5, 2)))
+
+        assert starts == [F(1, 2), F(5, 2)]
+
+
+@pytest.mark.parametrize("grid", list(Grid))
+def test_naming_every_step_changes_nothing(grid: Grid) -> None:
+    every = tuple(k * grid.step for k in range(grid.steps_per_bar))
+    for seed in range(50):
+        assert onsets(Random(seed), 2, grid, 0.4, 0.3, starts_on=every) == onsets(
+            Random(seed), 2, grid, 0.4, 0.3
+        )
 
 
 def on_the_beat(syncopation: float, grid: Grid) -> float:

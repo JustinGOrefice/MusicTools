@@ -3,8 +3,10 @@
 import math
 import numbers
 from dataclasses import dataclass
+from fractions import Fraction
 
-from musictools.melody.rhythm import Grid
+from musictools.melody.rhythm import BEATS_PER_BAR, Grid
+from musictools.midi import Beats
 from musictools.theory import HIGHEST_PITCH, Key, pitch_name
 
 _BARS = (1, 2)
@@ -41,6 +43,7 @@ class MotifSettings:
     - `grid`: the grid notes start on: 16ths, 8th-note triplets, 8ths or quarter-note
       triplets.
     - `density`: the share of grid steps that start a note, more than 0 and at most 1.
+      If `starts_on` names times, only the steps at those count.
     - `syncopation`: 0 favours the beats, 0.5 favours nothing, 1 favours the steps between.
     - `octave`: where the range starts: the key's tonic in this octave, counted as in
       Ableton Live, where middle C is C3.
@@ -61,6 +64,12 @@ class MotifSettings:
       does. The second bar has the first's note starts and lengths, and its pitches walk
       on from the first bar's, so it answers the first in its rhythm. The first bar's last
       note ends by the bar line. A one-bar motif is the same either way.
+    - `starts_on`: the times in each bar, in beats from its start, where a note may
+      start, such as the kicks a part plays with: (0, 1, 2, 3) keeps every note on the
+      beat. A note that starts at one can still sound on past the next. The times are
+      on the grid as the notes are placed, before a style's feel swings or loosens
+      them. Each must be a step of the grid, and at least one must be in each half of
+      the bar. Empty, the default, lets a note start on any step.
     """
 
     bars: int = 1
@@ -76,6 +85,7 @@ class MotifSettings:
     staccato: float = 0.3
     legato: bool = False
     ostinato: bool = False
+    starts_on: tuple[Beats, ...] = ()
 
     def __post_init__(self) -> None:
         if check_int(self.bars, "bars") not in _BARS:
@@ -98,6 +108,36 @@ class MotifSettings:
             raise TypeError(f"legato must be True or False, not {self.legato!r}")
         if not isinstance(self.ostinato, bool):
             raise TypeError(f"ostinato must be True or False, not {self.ostinato!r}")
+        self._check_starts_on()
+
+    def _check_starts_on(self) -> None:
+        """Refuse a `starts_on` that is not a tuple of the grid's steps in a bar, or that
+        leaves a half of the bar with none: a new ending needs one after the middle, and
+        the motif at least two."""
+        times = self.starts_on
+        if not isinstance(times, tuple) or not all(
+            isinstance(time, int | Fraction) and not isinstance(time, bool) for time in times
+        ):
+            raise TypeError(
+                f"starts_on must be a tuple of ints or Fractions of a beat, not {times!r}"
+            )
+        if not times:
+            return
+        outside = [time for time in times if not 0 <= time < BEATS_PER_BAR]
+        if outside:
+            raise ValueError(
+                f"starts_on must hold times in a bar, from 0 to less than {BEATS_PER_BAR} "
+                f"beats, not {outside[0]}"
+            )
+        off = [time for time in times if (time / self.grid.step).denominator != 1]
+        if off:
+            raise ValueError(f"starts_on must hold steps of the {self.grid} grid, not {off[0]}")
+        half = Fraction(BEATS_PER_BAR, 2)
+        if not any(time < half for time in times) or not any(time >= half for time in times):
+            named = ", ".join(str(time) for time in times)
+            raise ValueError(
+                f"starts_on must hold a time in each half of the bar, not only {named}"
+            )
 
     def pitch_range(self, key: Key) -> tuple[int, int]:
         """The lowest and highest pitch a motif in `key` may use: the tonic in `octave`,

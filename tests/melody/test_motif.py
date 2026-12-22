@@ -28,6 +28,9 @@ SETTINGS = {
     "busy and leaping": MotifSettings(density=0.9, leaps=0.6, repeats=0.1, span=7),
     "sparse and wide": MotifSettings(bars=2, density=0.1, octave=5, span=24, staccato=1),
     "riff": MotifSettings(bars=2, density=0.25, repeats=0.45, staccato=0.5, ostinato=True),
+    "with the kicks": MotifSettings(
+        bars=2, staccato=0.8, starts_on=(0, F(1, 2), 1, F(3, 2), 2, F(11, 4))
+    ),
 }
 
 
@@ -49,6 +52,14 @@ def test_no_motif_is_empty_overlaps_or_overruns(settings: MotifSettings) -> None
         assert clip.notes
         assert all(a.end <= b.start for a, b in pairwise(clip.notes))  # one note at a time
         assert all(0 <= note.start < note.end <= clip.length for note in clip.notes)
+
+
+def test_notes_start_only_at_the_times_named_in_every_bar() -> None:
+    settings = SETTINGS["with the kicks"]
+    starts = [note.start for clip in motifs(F_SHARP_MINOR, settings) for note in clip.notes]
+
+    assert {start % 4 for start in starts} <= set(settings.starts_on)
+    assert max(starts) >= 4  # the second bar too
 
 
 def test_the_lowest_density_still_gives_two_notes() -> None:

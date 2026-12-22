@@ -3,11 +3,12 @@ from fractions import Fraction
 
 import pytest
 
-from musictools.melody import MotifSettings, generate_motif, generate_phrase
+from musictools.melody import Grid, MotifSettings, generate_motif, generate_phrase
 from musictools.theory import Key
 
 F = Fraction
 F_SHARP_MINOR = Key.parse("F# minor")
+JERSEY_CLUB = (0, F(1, 2), 1, F(3, 2), 2, F(11, 4))  # where its stabs start in each bar
 
 
 def test_the_range_starts_at_the_tonic_in_the_octave() -> None:
@@ -63,8 +64,25 @@ def test_a_range_outside_midi_is_refused(octave: int, message: str) -> None:
         ({"legato": "yes"}, TypeError, "legato must be True or False"),
         ({"ostinato": 1}, TypeError, "ostinato must be True or False, not 1"),
         ({"ostinato": None}, TypeError, "ostinato must be True or False, not None"),
+        ({"starts_on": [0, 2]}, TypeError,
+         r"starts_on must be a tuple of ints or Fractions of a beat, not \[0, 2\]"),
+        ({"starts_on": None}, TypeError, "starts_on must be a tuple of ints or Fractions"),
+        ({"starts_on": (0, True)}, TypeError, "starts_on must be a tuple of ints or Fractions"),
+        ({"starts_on": (0.5, 2)}, TypeError, "starts_on must be a tuple of ints or Fractions"),
+        ({"starts_on": ("1", 2)}, TypeError, "starts_on must be a tuple of ints or Fractions"),
+        ({"starts_on": (F(-1, 4), 2)}, ValueError,
+         "starts_on must hold times in a bar, from 0 to less than 4 beats, not -1/4"),
+        ({"starts_on": (0, 4)}, ValueError, "starts_on must hold times in a bar, .* not 4$"),
+        ({"starts_on": (0, F(7, 3))}, ValueError,
+         "starts_on must hold steps of the 16th grid, not 7/3"),
+        ({"grid": Grid.TRIPLET, "starts_on": (0, F(5, 2))}, ValueError,
+         "starts_on must hold steps of the triplet grid, not 5/2"),
+        # no time after the middle, where a new ending starts
+        ({"starts_on": (0, F(1, 2), 1, F(7, 4))}, ValueError,
+         "starts_on must hold a time in each half of the bar, not only 0, 1/2, 1, 7/4$"),
+        ({"starts_on": (2, 3)}, ValueError, "starts_on must hold a time in each half of the bar"),
     ],
-)
+)  # fmt: skip
 def test_bad_settings_are_refused(
     changes: dict[str, object], error: type[Exception], message: str
 ) -> None:
@@ -92,3 +110,30 @@ def test_legato_is_off_by_default() -> None:
 def test_ostinato_is_off_unless_asked_for() -> None:
     assert MotifSettings().ostinato is False
     assert MotifSettings(ostinato=True).ostinato is True
+
+
+def test_a_note_may_start_on_any_step_by_default() -> None:
+    assert MotifSettings().starts_on == ()
+
+
+def test_starts_on_takes_times_in_ints_and_fractions() -> None:
+    assert MotifSettings(starts_on=JERSEY_CLUB).starts_on == JERSEY_CLUB
+    assert MotifSettings(starts_on=(1, F(5, 2))) == MotifSettings(starts_on=(F(1), F(5, 2)))
+    assert MotifSettings(grid=Grid.TRIPLET, starts_on=(F(1, 3), F(8, 3))).starts_on
+
+
+@pytest.mark.parametrize(
+    ("grid", "starts_on"),
+    [
+        (Grid.EIGHTH, (F(1, 2), F(5, 2))),
+        (Grid.SIXTEENTH, (0, 2)),
+        (Grid.QUARTER_TRIPLET, (0, 2)),
+    ],
+)
+def test_starts_on_may_name_as_little_as_a_time_in_each_half_of_the_bar(
+    grid: Grid, starts_on: tuple[int | Fraction, ...]
+) -> None:
+    settings = MotifSettings(grid=grid, starts_on=starts_on)
+
+    assert generate_motif(F_SHARP_MINOR, 1, settings).notes
+    assert generate_phrase(F_SHARP_MINOR, 1, bars=8, settings=settings).notes
