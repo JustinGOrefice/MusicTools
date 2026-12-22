@@ -622,6 +622,20 @@ def test_a_known_set_of_melodies_comes_out_the_same_in_every_run() -> None:
     assert digest.hexdigest() == "7d6b89e05ec6845a73fd150902a54013a315fe4a6fc548481cc690a78e947dcf"
 
 
+def test_a_known_set_of_the_newer_styles_melodies_comes_out_the_same_in_every_run() -> None:
+    # pinned from main after Jersey club was added, once the owner had listened to these
+    # five styles, so that a change to shared phrase or rhythm code that moves their notes
+    # fails. Such a change needs listening to again before this digest is updated. Ten
+    # seeds, not five, as five miss West Coast's largest leap going from 7 to 8 and bounce
+    # played legato.
+    digest = hashlib.sha256()
+    styles = (Style.WEST_COAST, Style.CRUNK, Style.MEMPHIS, Style.BOUNCE, Style.ELECTRO)
+    for style, bars, chords, seed in product(styles, (4, 8), (None, "i VI III VII"), range(10)):
+        digest.update(midi_bytes(generate_melody(style, "F#", seed, bars=bars, chords=chords).clip))
+
+    assert digest.hexdigest() == "1c591da8434274e75745a72eabfa8c4497c2bbc600ec4a8da9c8b0be929bbc09"
+
+
 def test_jersey_club_plays_the_six_melodies_picked_by_ear() -> None:
     # Jersey club's rhythm was picked by listening to the six melodies `melody generate
     # --key F# --style jersey-club --bars 8 --seed 1 --count 6` writes with it. A change
