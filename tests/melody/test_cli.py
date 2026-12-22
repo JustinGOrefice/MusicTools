@@ -12,7 +12,9 @@ from musictools.melody import MELODY_STYLES, Form, MotifSettings, generate_melod
 from musictools.midi import TICKS_PER_BEAT, Clip, midi_bytes
 from musictools.theory import SCALES, Key
 
-STYLE_NAMES = "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro"
+STYLE_NAMES = (
+    "boom-bap, trap, drill, lofi, west-coast, crunk, memphis, bounce, electro, jersey-club"
+)
 """The styles melodies come in, as `--style` lists them."""
 
 
@@ -79,8 +81,8 @@ def test_scales_lists_every_scale_with_its_notes_and_styles(
     assert [row[: len(scale.name) + 2] for row, scale in zip(rows, SCALES, strict=True)] == [
         f"{scale.name}  " for scale in SCALES
     ]
-    assert rows[1].split() == ["minor", "C", "D", "Eb", "F", "G", "Ab", "Bb",
-                               "drill,", "crunk,", "memphis,", "bounce,", "electro"]  # fmt: skip
+    assert rows[1].split() == ["minor", "C", "D", "Eb", "F", "G", "Ab", "Bb", "drill,", "crunk,",
+                               "memphis,", "bounce,", "electro,", "jersey-club"]  # fmt: skip
     assert rows[2].split() == ["harmonic", "minor", "C", "D", "Eb", "F", "G", "Ab", "B",
                                "trap,", "drill,", "crunk"]  # fmt: skip
     assert rows[4].split() == ["phrygian", "C", "Db", "Eb", "F", "G", "Ab", "Bb",
@@ -237,7 +239,7 @@ def test_generate_bpm_sets_only_the_tempo(here: Path, capsys: pytest.CaptureFixt
     assert "at 72.5 BPM" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("style", [None, Style.TRAP])
+@pytest.mark.parametrize("style", [None, Style.TRAP, Style.JERSEY_CLUB])
 def test_octave_and_density_replace_the_styles(here: Path, style: Style | None) -> None:
     chosen = [] if style is None else ["--style", style.value]
     melody("generate", "--key", "A minor", *chosen, "--seed", "5", "--octave", "2",
@@ -421,11 +423,6 @@ def test_generate_reports_a_folder_it_cannot_make(
             "--style",
             "dubstep",
             f"unknown style 'dubstep'; choose one of: {STYLE_NAMES}\n",
-        ),
-        (
-            "--style",
-            "Jersey Club",
-            f"melodies have no jersey-club style; choose one of: {STYLE_NAMES}\n",
         ),
         ("--bars", "5", "must be 4 or 8, not 5"),
         ("--bars", "16", "must be 4 or 8, not 16"),

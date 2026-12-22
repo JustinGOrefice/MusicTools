@@ -54,8 +54,9 @@ def motif_notes(
     """
     drawn = 1 if settings.ostinato else settings.bars
     length = Fraction(drawn * BEATS_PER_BAR)
-    rhythm = onsets(rng, drawn, settings.grid, settings.density, settings.syncopation)
-    held = note_lengths(rng, rhythm, length, settings.grid, settings.staccato)
+    s = settings
+    rhythm = onsets(rng, drawn, s.grid, s.density, s.syncopation, starts_on=s.starts_on)
+    held = note_lengths(rng, rhythm, length, s.grid, s.staccato)
     plays = settings.bars // drawn  # how many times the drawn rhythm plays
     starts = [play * length + start for play in range(plays) for start in rhythm]
     lengths = held * plays

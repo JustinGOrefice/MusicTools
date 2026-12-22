@@ -43,16 +43,12 @@ def _key(text: str) -> Key | str:
 
 
 def _style(text: str) -> Style:
-    """An option type for a style melodies come in: not every drum style has one."""
+    """An option type for a style: melodies come in every drum style."""
     try:
-        style = Style.named(text)
+        return Style.named(text)
     except ValueError:
         message = f"unknown style {text!r}; choose one of: {MELODY_STYLE_NAMES}"
         raise argparse.ArgumentTypeError(message) from None
-    if style not in MELODY_STYLES:
-        message = f"melodies have no {style} style; choose one of: {MELODY_STYLE_NAMES}"
-        raise argparse.ArgumentTypeError(message)
-    return style
 
 
 def _bars(text: str) -> int:
@@ -117,11 +113,7 @@ def _melodies(args: argparse.Namespace, first: int) -> list[tuple[str, Melody, i
 def _scales(_: argparse.Namespace) -> int:
     rows = [("SCALE", "IN C", "STYLES")]
     for scale in SCALES:
-        choosing = [
-            style.value
-            for style in Style
-            if style in MELODY_STYLES and scale in MELODY_STYLES[style].scales
-        ]
+        choosing = [style.value for style in Style if scale in MELODY_STYLES[style].scales]
         rows.append((scale.name, " ".join(Key("C", scale).note_names()), ", ".join(choosing)))
     widths = [max(len(row[column]) for row in rows) for column in range(2)]
     for name, notes, styles in rows:
@@ -231,7 +223,10 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     parser.add_argument(
         "--density",
         type=_density,
-        help="share of grid steps that start a note, above 0 to 1 (default: the style's)",
+        help=(
+            "share of the grid steps open to notes that start one, above 0 to 1; in "
+            "jersey-club, 6 of the 16 in a bar are open (default: the style's)"
+        ),
     )
     parser.add_argument(
         "--seed",

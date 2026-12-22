@@ -2,8 +2,8 @@
 
 Each style plays with the same feel as its drums, from `musictools.drums.STYLE_FEELS`, so
 a boom bap melody swings by the same amount as a boom bap beat. A melody in no style has
-the default motif settings and is played straight. Not every drum style has a melody
-style: those that do are in `MELODY_STYLES`.
+the default motif settings and is played straight. Every drum style has a melody style,
+in `MELODY_STYLES`.
 """
 
 import random
@@ -193,10 +193,31 @@ MELODY_STYLES = {
         ),
         forms=(Form.AAAB, Form.AA1AA2),
     ),
+    # Jersey club, in full time: short stabs on straight 16ths that play with the five
+    # kicks. They start with the first four, on 1, 2, 3 and the a of 3, or on the and of 1
+    # or the and of 2, the only places between the kicks an 8th clear of them. A stab a
+    # 16th from a kick sounds like a flam, and the and of 4 is left to the kick and the 808.
+    # A narrow minor line, often one note repeated, now and then a wider leap, looping
+    # with little change.
+    Style.JERSEY_CLUB: MelodyStyle(
+        scales=(NATURAL_MINOR, MINOR_PENTATONIC),
+        motif=MotifSettings(
+            grid=Grid.SIXTEENTH,
+            octave=3,
+            density=0.7,
+            syncopation=0.35,
+            leaps=0.15,
+            largest_leap=12,
+            repeats=0.4,
+            staccato=0.8,
+            starts_on=(0, Fraction(1, 2), 1, Fraction(3, 2), 2, Fraction(11, 4)),
+        ),
+        forms=(Form.AAAB, Form.ABAB),
+    ),
 }
 """Each style's melody settings."""
 
-MELODY_STYLE_NAMES = ", ".join(style.value for style in Style if style in MELODY_STYLES)
+MELODY_STYLE_NAMES = ", ".join(style.value for style in Style)
 """The styles melodies come in, as the command line names them."""
 
 _PLAIN = MelodyStyle(scales=SCALES, motif=MotifSettings(), forms=tuple(Form))
@@ -244,8 +265,6 @@ def _rejoined(before: Sequence[Note], after: Sequence[Note]) -> list[Note]:
 def _check_style(style: Style | None, key: Key | str, settings: MotifSettings | None) -> None:
     if style is not None and not isinstance(style, Style):
         raise TypeError(f"style must be a Style, such as Style.TRAP, or None, not {style!r}")
-    if style is not None and style not in MELODY_STYLES:
-        raise ValueError(f"melodies have no {style} style; choose one of: {MELODY_STYLE_NAMES}")
     if style is None and isinstance(key, str):
         raise ValueError(
             f"a tonic alone needs a style to choose its scale; give a key such as '{key} minor'"

@@ -14,6 +14,7 @@ from musictools.melody import (
     generate_motif,
     generate_phrase,
     home_pitch_classes,
+    onsets,
     progression_in_key,
     strong_beats,
 )
@@ -41,6 +42,7 @@ SEEDS = range(100)
 C_MAJOR = Key.parse("C major")
 F_SHARP_MINOR = Key.parse("F# minor")
 KEYS = [Key(tonic, scale) for tonic in ("F#", "Bb") for scale in SCALES]
+JERSEY_CLUB = (0, F(1, 2), 1, F(3, 2), 2, F(11, 4))  # where its stabs start in each bar
 
 SETTINGS = {
     "default": MotifSettings(),
@@ -50,6 +52,7 @@ SETTINGS = {
     "busy and arpeggiated": MotifSettings(density=0.9, arpeggio=0.6, span=7),
     "sparse and wide": MotifSettings(density=0.1, octave=5, span=24, staccato=1),
     "legato": MotifSettings(grid=Grid.EIGHTH, density=0.25, staccato=0, legato=True),
+    "with the kicks": MotifSettings(density=0.5, repeats=0.4, staccato=0.8, starts_on=JERSEY_CLUB),
 }
 
 
@@ -518,3 +521,74 @@ def test_over_chords_a_note_held_over_fits_every_chord_it_sounds_over(chords: st
                 under = [by_bar[beat // 4] for beat in strong_beats(note)]
                 assert note.pitch % 12 in frozenset.intersection(*under)
     assert held > len(SEEDS)
+
+
+# Where notes may start
+
+FIRST_HALF = tuple(F(k, 4) for k in range(8))
+"""Every 16th of the first half of a bar."""
+
+LIMITED = {
+    "with the kicks": SETTINGS["with the kicks"],
+    "with the kicks, legato": replace(SETTINGS["with the kicks"], staccato=0, legato=True),
+    "a step in each half": MotifSettings(grid=Grid.EIGHTH, starts_on=(F(1, 2), F(5, 2))),
+    "one step after the middle": MotifSettings(density=0.01, starts_on=(*FIRST_HALF, F(15, 4))),
+}
+
+
+@pytest.mark.parametrize("settings", LIMITED.values(), ids=LIMITED.keys())
+@pytest.mark.parametrize("form", list(Form))
+def test_every_note_of_a_phrase_starts_at_a_time_named(settings: MotifSettings, form: Form) -> None:
+    for bars in (4, 8):
+        for chords in (None, "i VI III VII"):
+            for seed in range(40):
+                clip = generate_phrase(
+                    F_SHARP_MINOR, seed, bars=bars, form=form, settings=settings, chords=chords
+                )
+
+                assert all(note.start % 4 in settings.starts_on for note in clip.notes)
+                assert all(a.end <= b.start for a, b in pairwise(clip.notes))
+                assert clip.notes[-1].start >= clip.length - 4
+
+
+def test_an_added_note_goes_only_at_a_time_named() -> None:
+    ctx = context(settings=MotifSettings(starts_on=JERSEY_CLUB))
+    single = (Note(60, F(1, 2), 1),)
+
+    options = list(_candidates("A''", single, ctx, Random(1), 3))
+
+    added = {note.start for option in options for note in option} - {F(1, 2)}
+    assert added == {0, 1, F(3, 2), 2, F(11, 4)}  # the 5 others
+    assert all(_add(single, ctx, Random(seed)) for seed in range(20))
+
+
+def test_a_new_ending_with_no_note_after_the_middle_takes_the_first_time_named_there() -> None:
+    starts_on = (*FIRST_HALF, F(13, 4), F(7, 2), F(15, 4))  # after the middle, from the e of 4
+    settings = MotifSettings(density=0.01, starts_on=starts_on)
+    forced = 0
+    for seed in SEEDS:
+        ended = _new_ending(SECTION, context(settings=settings), Random(seed), 3)
+        second = [note.start for note in ended if note.start >= 2]
+        # the new half's onsets are the first draws from the seed
+        made = onsets(
+            Random(seed), 1, Grid.SIXTEENTH, 0.01, settings.syncopation, starts_on=starts_on
+        )
+
+        assert second
+        assert set(second) <= set(starts_on)
+        if not any(start >= 2 for start in made):
+            assert second == [F(13, 4)]
+            forced += 1
+    assert forced > 10
+
+
+def test_resolving_a_silent_last_bar_adds_a_note_at_its_first_time_named() -> None:
+    ctx = replace(context(settings=MotifSettings(starts_on=(F(1, 4), F(5, 2)))), length=F(8))
+    held = (Note(64, F(1, 4), 1), Note(62, F(5, 2), 4))  # D3 held from the and of 3 into bar 2
+
+    resolved = _resolve(held, ctx, Random(1))
+
+    assert resolved[1] == Note(62, F(5, 2), F(3, 2), held[1].velocity)  # cut at the bar line
+    assert resolved[2].start == F(17, 4)  # the e of 1, as no note may start on beat 1
+    assert resolved[2].end == 8
+    assert resolved[2].pitch == 60

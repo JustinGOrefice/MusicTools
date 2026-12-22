@@ -1,9 +1,11 @@
 """Motif rhythm: where on a grid notes start, and how long they last."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from enum import StrEnum
 from fractions import Fraction
 from random import Random
+
+from musictools.midi import Beats
 
 BEATS_PER_BAR = 4
 """Motifs are in 4/4."""
@@ -54,16 +56,36 @@ def is_strong_beat(position: Fraction) -> bool:
     return position % 2 == 0
 
 
-def onsets(
-    rng: Random, bars: int, grid: Grid, density: float, syncopation: float
+def open_steps(length: Fraction, grid: Grid, starts_on: Collection[Beats] = ()) -> list[Fraction]:
+    """The grid's steps in the first `length` beats where a note may start, in time order:
+    every step, or if `starts_on` names times, counted in beats from the start of a bar,
+    only the steps at those times in each bar."""
+    steps = [k * grid.step for k in range(int(length / grid.step))]
+    if not starts_on:
+        return steps
+    return [step for step in steps if step % BEATS_PER_BAR in starts_on]
+
+
+def onsets(  # noqa: PLR0913  (starts_on is an optional keyword)
+    rng: Random,
+    bars: int,
+    grid: Grid,
+    density: float,
+    syncopation: float,
+    *,
+    starts_on: Collection[Beats] = (),
 ) -> list[Fraction]:
     """Where notes start, in time order: about `density` of the grid's steps, at least two.
 
     `syncopation` decides which steps. At 0 the beats are favoured over the steps
     between them, at 0.5 every step is as likely, and at 1 the steps off the beat are
     favoured, the weakest most of all.
+
+    If `starts_on` names times, counted in beats from the start of each bar, notes start
+    only at those, and `density` is then the share of those steps, of which there must be
+    at least two.
     """
-    steps = [k * grid.step for k in range(bars * grid.steps_per_bar)]
+    steps = open_steps(Fraction(bars * BEATS_PER_BAR), grid, starts_on)
     count = max(FEWEST_NOTES, sum(rng.random() < density for _ in steps))
     exponent = 1 - 2 * syncopation
     weights = [float(metric_strength(step)) ** exponent for step in steps]

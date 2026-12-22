@@ -30,7 +30,7 @@ from musictools.melody.harmony import (
 )
 from musictools.melody.motif import beat_velocity, check_key, motif_notes
 from musictools.melody.pitch import walk
-from musictools.melody.rhythm import BEATS_PER_BAR, note_lengths, onsets
+from musictools.melody.rhythm import BEATS_PER_BAR, note_lengths, onsets, open_steps
 from musictools.melody.settings import MotifSettings, check_int
 from musictools.midi import Clip, Note
 from musictools.theory import HIGHEST_PITCH, LOWEST_PITCH, Chord, Key, Numeral
@@ -135,10 +135,11 @@ def _drop(section: Section, ctx: _Context, rng: random.Random) -> Section | None
 
 
 def _free_steps(section: Section, ctx: _Context) -> list[Fraction]:
-    """The grid steps in the section where no note starts."""
-    step = ctx.settings.grid.step
+    """The grid steps in the section where no note starts, of those the settings let a
+    note start on."""
+    s = ctx.settings
     taken = {note.start for note in section}
-    return [k * step for k in range(int(ctx.length / step)) if k * step not in taken]
+    return [step for step in open_steps(ctx.length, s.grid, s.starts_on) if step not in taken]
 
 
 def _add_at(section: Section, ctx: _Context, rng: random.Random, start: Fraction) -> Section:
@@ -169,15 +170,17 @@ def _add(section: Section, ctx: _Context, rng: random.Random) -> Section | None:
 def _new_ending(section: Section, ctx: _Context, rng: random.Random, position: int) -> Section:
     """The section's first half, then a new second half that carries on from it.
 
-    The new half has the motif's settings, and at least one note, and follows the chords
-    of the section at `position`, if there are any. A note held across the middle is cut
-    short there.
+    The new half has the motif's settings and at least one note: if its rhythm gives it
+    none, one goes on the first step from the middle that the settings let a note start
+    on. It follows the chords of the section at `position`, if there are any. A note held
+    across the middle is cut short there.
     """
     half = ctx.length / 2
     kept = [note if note.end <= half else _cut(note, half) for note in section if note.start < half]
     s = ctx.settings
-    starts = [t for t in onsets(rng, s.bars, s.grid, s.density, s.syncopation) if t >= half]
-    starts = starts or [half]
+    made = onsets(rng, s.bars, s.grid, s.density, s.syncopation, starts_on=s.starts_on)
+    starts = [t for t in made if t >= half]
+    starts = starts or [next(t for t in open_steps(ctx.length, s.grid, s.starts_on) if t >= half)]
     lengths = note_lengths(rng, starts, ctx.length, s.grid, s.staccato)
     harmony = ctx.harmony(position)
     chords = None if harmony is None else [harmony(start) for start in starts]
@@ -202,14 +205,17 @@ def home_pitch_classes(key: Key) -> frozenset[int]:
 def _resolve(section: Section, ctx: _Context, rng: random.Random) -> Section:
     """The section with its last note moved to the nearest tonic or fifth, or over chords
     the last chord's root or fifth (the lower if two are as near). If no note starts in
-    the section's last bar, a note is added on its first beat to do it, cutting short any
-    note held into the bar."""
+    the section's last bar, a note is added to do it, cutting short any note held into the
+    bar. It goes on the bar's first beat, or if the settings let no note start there, on
+    the first step they do, and is held to the section's end."""
     notes = list(section)
     last_bar = ctx.length - BEATS_PER_BAR
     if notes[-1].start < last_bar:
         if notes[-1].end > last_bar:
             notes[-1] = _cut(notes[-1], last_bar)
-        notes.append(Note(notes[-1].pitch, last_bar, BEATS_PER_BAR, beat_velocity(rng, last_bar)))
+        s = ctx.settings
+        first = next(t for t in open_steps(ctx.length, s.grid, s.starts_on) if t >= last_bar)
+        notes.append(Note(notes[-1].pitch, first, ctx.length - first, beat_velocity(rng, first)))
     last = notes[-1]
     home = min(
         (pitch for pitch in ctx.reach if pitch % _OCTAVE in ctx.homes),
