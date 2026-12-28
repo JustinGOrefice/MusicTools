@@ -5,6 +5,8 @@ generators that write MIDI files you can drag into Ableton Live or any other DAW
 
 In early development. The drum pattern, melody and 808 bass line generators work.
 
+For focused guides and development notes, see the [MusicTools wiki](https://github.com/JustinGOrefice/MusicTools/wiki).
+
 ## Quick start
 
 ```bash
