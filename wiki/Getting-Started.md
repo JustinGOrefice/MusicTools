@@ -13,7 +13,7 @@ uv sync
 uv run musictools drums generate --style trap --seed 7
 ```
 
-The command writes a MIDI file such as `trap-open-hat-7.mid` in the current directory and
+The command writes a MIDI file such as `trap-sixteenth-hats-7.mid` in the current directory and
 prints its preset, tempo, and seed. A fixed seed makes the same output again when the
 options are unchanged. Leave out `--seed` to get a new pattern; the chosen seed is printed
 so you can reuse it.
