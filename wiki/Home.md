@@ -4,9 +4,9 @@ MusicTools makes hip hop drum patterns, melodies, and 808 bass lines as MIDI fil
 drag into a DAW. It is an early-stage command-line project; the generators are usable, and
 these pages explain how to get musical results from them.
 
-The [README](https://github.com/JustinGOrefice/MusicTools#readme) is the complete reference
-for commands, options, presets, and Ableton Live import. This wiki groups the most useful
-paths through that material and adds explanations for common workflows.
+The [README](https://github.com/JustinGOrefice/MusicTools#readme) has the project overview
+and quick start. Everything else lives here: command options, presets, music workflows,
+DAW setup, development, and contributing.
 
 ## Make music
 
