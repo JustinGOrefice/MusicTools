@@ -24,7 +24,8 @@ of them fail.
 - Type everything; mypy runs in strict mode. Prefer fixing a type error to `# type: ignore`.
 - Don't silence a ruff rule inline without a short reason; add per-file ignores in
   `pyproject.toml` only when a whole file needs it.
-- Update README.md when setup, commands or behaviour that users see change.
+- Update the matching page in `wiki/` when commands or user-visible behaviour change.
+  Update README.md when setup or the quick start changes.
 
 ## Git and GitHub
 

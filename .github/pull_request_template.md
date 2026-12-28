@@ -10,4 +10,4 @@
 
 - [ ] `uv run pre-commit run --all-files` passes
 - [ ] Tests added or updated for behaviour changes
-- [ ] README updated if setup or behaviour changed
+- [ ] User-facing docs updated in the matching `wiki/` page; README updated if setup or the quick start changed

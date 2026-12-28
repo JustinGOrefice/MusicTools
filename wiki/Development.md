@@ -19,6 +19,10 @@ checks must pass, and pull requests are squash-merged. Dependabot opens weekly p
 requests. Minor and patch updates merge themselves once CI passes; majors wait for review,
 and so do updates to actions.
 
+Update the matching page in `wiki/` when commands, options, presets, or user-visible
+behaviour changes. Update README.md when setup or the quick start changes; keep detailed
+command reference material in the wiki.
+
 Claude reviews each pull request
 ([claude-review.yml](https://github.com/JustinGOrefice/MusicTools/blob/main/.github/workflows/claude-review.yml)).
 It comments inline on each problem it finds, or approves the pull request if it finds
