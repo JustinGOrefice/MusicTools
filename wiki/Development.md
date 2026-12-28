@@ -1,39 +1,50 @@
 # Development
 
 MusicTools is a Python project managed with `uv`. The package is in `src/musictools/` and
-the tests in `tests/`, organized to mirror the package. See the repository's `AGENTS.md`
-for the full coding-agent conventions.
-
-## Set up
-
-```bash
-uv sync
-uv run musictools --help
-```
-
-## Checks
-
-Run the same checks used by the project before submitting a change:
+the tests in `tests/`, organized to mirror the package. See the repository's
+[AGENTS.md](https://github.com/JustinGOrefice/MusicTools/blob/main/AGENTS.md) for the full
+coding-agent conventions.
 
 ```bash
+uv run pre-commit install     # once per clone: hooks run on commit and push
+uv run pre-commit run --all-files
+
 uv run ruff check --fix && uv run ruff format
 uv run mypy
-uv run pytest
-uv run pre-commit run --all-files
+uv run pytest                 # fails below 80% coverage
 ```
 
-Pytest enforces an 80% coverage floor. Add or update tests for behavior changes. Update
-the README when setup, commands, or user-visible behavior changes.
+Every check runs again in CI. `main` is protected: changes go through a pull request, the
+checks must pass, and pull requests are squash-merged. Dependabot opens weekly pull
+requests. Minor and patch updates merge themselves once CI passes; majors wait for review,
+and so do updates to actions.
 
-## Project map
+Update the matching page in `wiki/` when commands, options, presets, or user-visible
+behaviour changes. Update README.md when setup or the quick start changes; keep detailed
+command reference material in the wiki.
 
-- `src/musictools/drums/`: drum presets, patterns, groove, maps, and CLI.
-- `src/musictools/melody/`: melody generation, style settings, and CLI.
-- `src/musictools/bass/`: bass-line generation and CLI.
-- `src/musictools/theory.py`, `feel.py`, and `midi.py`: shared musical concepts and MIDI
-  writing.
-- `tests/`: unit and command-line tests.
-- `wiki/`: these GitHub Wiki pages, published after changes reach `main`.
+Claude reviews each pull request
+([claude-review.yml](https://github.com/JustinGOrefice/MusicTools/blob/main/.github/workflows/claude-review.yml)).
+It comments inline on each problem it finds, or approves the pull request if it finds
+none. Merging needs that approval and every review thread resolved. Each push starts a
+new review, and the approval has to come after the last push. GitHub keeps an earlier
+approval when a push leaves the pull request's diff as it was, such as merging `main`
+into the branch, so the ruleset asks for the last push to be approved as well. Claude
+skips drafts, Dependabot's pull requests and any pull request that changes the workflow
+file, because the action runs only the copy on `main`.
 
-The CLI is intentionally deterministic when given a seed. Keep that property in mind when
-adding randomized choices, and cover seeded behavior in tests.
+
+## Wiki publishing
+
+Wiki pages live in `wiki/` and are published after changes reach `main`. The publishing
+workflow supports manual runs from `main` only. Direct edits on the hosted Wiki are
+overwritten by the next publish.
+
+## Layout
+
+```
+src/musictools/     the package
+tests/              pytest tests
+scripts/            maintenance scripts
+.github/            CI workflows, Dependabot, issue and PR templates, rulesets
+```

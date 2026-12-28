@@ -16,7 +16,8 @@ requests; do not push commits directly to `main`.
 
 ## Documentation
 
-Keep command examples runnable and consistent with `musictools --help` and the README.
+Keep command examples runnable and consistent with `musictools --help` and the wiki's
+reference pages.
 For GitHub Wiki pages, edit the Markdown source in the repository's `wiki/` folder; the
-publish workflow updates the Wiki after a change lands on `main`. The README remains the
-canonical complete command reference, while the wiki provides guided explanations.
+publish workflow updates the Wiki after a change lands on `main`. The README is the short
+project overview and quick start; detailed user and developer documentation belongs here.

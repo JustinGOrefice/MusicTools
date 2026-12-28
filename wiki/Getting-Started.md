@@ -10,11 +10,11 @@ Install [uv](https://docs.astral.sh/uv/), then, from a terminal in the repositor
 
 ```bash
 uv sync
-uv run musictools drums generate --style trap --seed 7
+uv run musictools drums generate --preset trap-sparse-kick --seed 7
 ```
 
-The command writes a MIDI file such as `trap-sixteenth-hats-7.mid` in the current directory and
-prints its preset, tempo, and seed. A fixed seed makes the same output again when the
+The command writes `trap-sparse-kick-7.mid` in the current directory and prints its preset,
+tempo, and seed. A fixed seed makes the same output again when the
 options are unchanged. Leave out `--seed` to get a new pattern; the chosen seed is printed
 so you can reuse it.
 
@@ -54,5 +54,5 @@ uv run musictools melody --help
 uv run musictools bass --help
 ```
 
-The repository [README](https://github.com/JustinGOrefice/MusicTools#readme) has the full
-option tables, style and preset lists, examples, and Ableton note mappings.
+See [Drum patterns](Drum-Patterns), [Melodies](Melodies), and [808 bass lines](808-Bass-Lines)
+for full option tables, preset and style details, and Ableton Live note mappings.
