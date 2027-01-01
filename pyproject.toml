@@ -13,6 +13,14 @@ dependencies = []
 musictools = "musictools.cli:main"
 
 [dependency-groups]
+# What only CI uses, in groups that `uv sync` leaves out. CI installs the uv that uv.lock
+# has under `ci`, and audits the dependencies with the pip-audit under `audit`.
+audit = [
+    "pip-audit>=2.10.1",
+]
+ci = [
+    "uv>=0.14.0",
+]
 dev = [
     "mido>=1.3.3",
     "mypy>=2.4.1",

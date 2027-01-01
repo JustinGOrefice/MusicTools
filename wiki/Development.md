@@ -22,6 +22,12 @@ to date with `main`. When several are approved together, press "Update branch" o
 one after each merge; that keeps its approval. The owner reviews and merges majors by hand,
 and every update to actions.
 
+CI runs the tests on Windows as well as on Linux. The tools behind the checks are pinned:
+actions to commits, and uv and pip-audit to the versions in `uv.lock`. Those two have
+dependency groups of their own, `ci` and `audit`, which `uv sync` leaves out, and Dependabot
+raises them with the other Python packages. gitleaks is raised by hand, in
+`.pre-commit-config.yaml` and `ci.yml` together.
+
 Update the matching page in `wiki/` when commands, options, presets, or user-visible
 behaviour changes. Update README.md when setup or the quick start changes; keep detailed
 command reference material in the wiki.
