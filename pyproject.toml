@@ -27,6 +27,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.6",
 ]
 
@@ -45,6 +46,7 @@ addopts = [
     "--cov=musictools",
     "--cov-report=term-missing:skip-covered",
     "--cov-fail-under=80",
+    "--maxprocesses=8",  # for `-n auto`, so that it leaves a big machine some room
 ]
 markers = [
     "slow: slow tests (deselect with -m 'not slow')",
