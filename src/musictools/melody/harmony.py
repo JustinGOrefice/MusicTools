@@ -53,7 +53,8 @@ def chords_by_bar(progression: Sequence[Chord], bars: int) -> tuple[Chord, ...]:
     """A chord for each of `bars` bars: the progression from the start, over and over.
     A progression longer than `bars` is refused, as some of it would never play."""
     if len(progression) > bars:
-        raise ValueError(f"{len(progression)} chords do not fit in {bars} bars, at one chord a bar")
+        length = "1 bar" if bars == 1 else f"{bars} bars"
+        raise ValueError(f"{len(progression)} chords do not fit in {length}, at one chord a bar")
     return tuple(progression[bar % len(progression)] for bar in range(bars))
 
 
