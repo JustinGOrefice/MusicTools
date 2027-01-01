@@ -11,6 +11,7 @@ DAW setup, development, and contributing.
 ## Make music
 
 - [Getting started](Getting-Started): install MusicTools and make a first loop.
+- [Whole beats](Whole-Beats): make drums, an 808 line and a melody that match.
 - [Drum patterns](Drum-Patterns): choose a preset, control its groove, and map it to a kit.
 - [Melodies](Melodies): choose a key and style, then generate a phrase.
 - [808 bass lines](808-Bass-Lines): make a bass line that follows generated kicks.

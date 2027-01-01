@@ -10,20 +10,28 @@ Install [uv](https://docs.astral.sh/uv/), then, from a terminal in the repositor
 
 ```bash
 uv sync
-uv run musictools drums generate --preset trap-sparse-kick --seed 7
+uv run musictools beat generate --key "F# minor" --style trap --seed 7
 ```
 
-The command writes `trap-sparse-kick-7.mid` in the current directory and prints its preset,
-tempo, and seed. A fixed seed makes the same output again when the
-options are unchanged. Leave out `--seed` to get a new pattern; the chosen seed is printed
-so you can reuse it.
+The command writes drums, an 808 line and a melody that match, as `drums.mid`, `808.mid` and
+`melody.mid` in a folder named after the beat, and prints its preset, key, tempo, and seed.
+A fixed seed makes the same output again when the options are unchanged. Leave out `--seed`
+to get a new beat; the chosen seed is printed so you can reuse it. See
+[Whole beats](Whole-Beats) for its options, and for how to change one part and keep the rest.
 
 That holds until you update MusicTools or move to another version of Python, such as from
 3.15 to 3.16. After that, the same seed can make a different file: a style may have been
 tuned, and Python does not promise that its random choices stay the same between versions.
 So keep the MIDI files you like, not only their seeds.
 
-Make a melody in the same key and style:
+You can also make each part on its own. Start with the drums, which go in
+`trap-sparse-kick-7.mid`:
+
+```bash
+uv run musictools drums generate --preset trap-sparse-kick --seed 7
+```
+
+Make a melody in the same style:
 
 ```bash
 uv run musictools melody generate --key "F# minor" --style trap --seed 7
@@ -54,10 +62,12 @@ patterns](Drum-Patterns) for details.
 
 ```bash
 uv run musictools --help
+uv run musictools beat --help
 uv run musictools drums --help
 uv run musictools melody --help
 uv run musictools bass --help
 ```
 
-See [Drum patterns](Drum-Patterns), [Melodies](Melodies), and [808 bass lines](808-Bass-Lines)
-for full option tables, preset and style details, and Ableton Live note mappings.
+See [Whole beats](Whole-Beats), [Drum patterns](Drum-Patterns), [Melodies](Melodies), and
+[808 bass lines](808-Bass-Lines) for full option tables, preset and style details, and
+Ableton Live note mappings.

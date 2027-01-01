@@ -18,8 +18,10 @@ from musictools.command import (
     CommandError,
     bars_text,
     choose_seed,
+    command_text,
     file_targets,
     key_name,
+    named_midi,
     number,
     preset_named,
     progression,
@@ -28,11 +30,10 @@ from musictools.command import (
     whole_number,
     write_files,
 )
-from musictools.drums.cli import DEFAULT_BARS, MAX_BARS
+from musictools.drums.cli import DEFAULT_BARS, MAX_BARS, drums_name
 from musictools.drums.feel import play_preset
 from musictools.drums.presets import STYLE_NAMES, Preset, pick_preset
 from musictools.feel import MAX_SWING, STRAIGHT
-from musictools.midi import Clip, midi_bytes
 from musictools.theory import Key
 
 
@@ -60,31 +61,23 @@ def _settings(args: argparse.Namespace, preset: Preset) -> BassSettings:
     return replace(BASS_STYLES[preset.style], **given)
 
 
-def _name(preset: Preset, seed: int, key: Key, take: int) -> str:
+def bass_name(preset: Preset, seed: int, key: Key, take: int) -> str:
     """What to call a bass line: its drums, which it sorts beside, its key and its take."""
-    return f"{preset.name}-{seed}-808-{key_name(key)}-take-{take}"
-
-
-def _exact(value: float) -> str:
-    """A number as short as it can be written and still read back as the same value: a
-    rolls setting rounded even in its 7th digit can change the drums' timing."""
-    short = f"{value:g}"
-    return short if float(short) == value else repr(value)
+    return f"{drums_name(preset, seed)}-808-{key_name(key)}-take-{take}"
 
 
 def _drums_command(args: argparse.Namespace, preset: Preset, seed: int) -> str:
     """The `drums generate` command that makes the drums the bass was made over, at the
     same tempo."""
-    words = ["musictools drums generate", f"--preset {preset.name}", f"--seed {seed}"]
-    if args.bars != DEFAULT_BARS:
-        words.append(f"--bars {args.bars}")
-    if args.bpm is not None:
-        words.append(f"--bpm {_exact(args.bpm)}")
-    if args.swing is not None:
-        words.append(f"--swing {args.swing}")
-    if args.rolls is not None:
-        words.append(f"--rolls {_exact(args.rolls)}")
-    return " ".join(words)
+    options = {
+        "preset": preset.name,
+        "seed": seed,
+        "bars": None if args.bars == DEFAULT_BARS else args.bars,
+        "bpm": args.bpm,
+        "swing": args.swing,
+        "rolls": args.rolls,
+    }
+    return command_text("drums generate", options)
 
 
 def _summary(args: argparse.Namespace, preset: Preset, seed: int, tempo: float) -> str:
@@ -128,21 +121,10 @@ def _generate(args: argparse.Namespace) -> int:
     tempo: float = preset.default_tempo if args.bpm is None else args.bpm
     try:
         made = _lines(args, preset, seed)
-        names = [_name(preset, seed, args.key, take) for take, _ in made]
+        names = [bass_name(preset, seed, args.key, take) for take, _ in made]
         targets = file_targets(args.out, names)
         files = [
-            (
-                path,
-                midi_bytes(
-                    Clip(
-                        line.clip.notes,
-                        line.clip.length,
-                        name=name,
-                        tempo=tempo,
-                        time_signature=line.clip.time_signature,
-                    )
-                ),
-            )
+            (path, named_midi(line.clip, name, tempo))
             for path, name, (_, line) in zip(targets, names, made, strict=True)
         ]
         write_files(files, force=args.force)
