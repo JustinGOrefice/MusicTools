@@ -18,8 +18,9 @@ SEEDS = 10_000
 SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
 """What a folder given on the command line can end with, as in `beats/`."""
 MIDI_SUFFIXES = (".mid", ".midi")
-LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 8
-"""The octaves of the MIDI range, numbered as in Ableton Live, where middle C is C3."""
+LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 7
+"""The octaves a melody can start in, numbered as in Ableton Live, where middle C is C3. From
+octave 8, every style's range goes past the top of the MIDI range."""
 STYLE_NAMES = ", ".join(style.value for style in Style)
 
 
