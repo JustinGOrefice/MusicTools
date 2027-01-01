@@ -116,10 +116,17 @@ def test_a_progression_plays_from_the_start_again_until_the_bars_end(
     assert " ".join(map(str, chords_by_bar(chords, bars))) == by_bar
 
 
-def test_more_chords_than_bars_are_refused() -> None:
-    chords = progression_in_key("i VI III VII iv", F_SHARP_MINOR)
-    with pytest.raises(ValueError, match="5 chords do not fit in 4 bars, at one chord a bar"):
-        chords_by_bar(chords, 4)
+@pytest.mark.parametrize(
+    ("progression", "bars", "message"),
+    [
+        ("i VI III VII iv", 4, "5 chords do not fit in 4 bars, at one chord a bar"),
+        ("i VI", 1, "2 chords do not fit in 1 bar, at one chord a bar"),
+    ],
+)
+def test_more_chords_than_bars_are_refused(progression: str, bars: int, message: str) -> None:
+    chords = progression_in_key(progression, F_SHARP_MINOR)
+    with pytest.raises(ValueError, match=message):
+        chords_by_bar(chords, bars)
 
 
 # Fitting notes to the chords
