@@ -5,7 +5,8 @@ name: Claude code review
 # comment; if it finds none, it approves the pull request. The rulesets in
 # .github/rulesets/ require this check, one approval and every thread resolved,
 # so a pull request merges (or auto-merges) only once Claude or the owner has
-# approved it. Dependabot's are skipped here, so they wait for the owner.
+# approved it, unless the owner merges it past the approval rule. Dependabot's
+# are skipped here, so they wait for the owner.
 #
 # Runs on a Claude subscription: needs the repository secret
 # CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token`, and the Claude GitHub
