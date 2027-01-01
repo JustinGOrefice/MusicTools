@@ -14,8 +14,13 @@ from fractions import Fraction
 from os import PathLike
 from pathlib import Path
 
+from musictools.checks import check_within
+
 TICKS_PER_BEAT = 480
 """Ticks per quarter note. Divides evenly into 16ths, 32nds and their triplets."""
+
+BEATS_PER_BAR = 4
+"""Everything MusicTools generates is in 4/4."""
 
 DRUM_CHANNEL = 10
 """The General MIDI drum channel, counting channels from 1."""
@@ -41,14 +46,6 @@ def _beats(value: Beats, what: str) -> Fraction:
     return Fraction(value)
 
 
-def _whole(value: int, what: str, low: int, high: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{what} must be an int, not {value!r}")
-    if not low <= value <= high:
-        raise ValueError(f"{what} must be from {low} to {high}, not {value}")
-    return value
-
-
 def _tick(beats: Fraction) -> int:
     return round(beats * TICKS_PER_BEAT)
 
@@ -69,10 +66,10 @@ class Note:
             raise ValueError(f"start must not be negative, not {start_}")
         if duration_ <= 0:
             raise ValueError(f"duration must be positive, not {duration_}")
-        object.__setattr__(self, "pitch", _whole(pitch, "pitch", 0, 127))
+        object.__setattr__(self, "pitch", check_within(pitch, "pitch", 0, 127))
         object.__setattr__(self, "start", start_)
         object.__setattr__(self, "duration", duration_)
-        object.__setattr__(self, "velocity", _whole(velocity, "velocity", 1, 127))
+        object.__setattr__(self, "velocity", check_within(velocity, "velocity", 1, 127))
 
     @property
     def end(self) -> Fraction:
@@ -96,8 +93,8 @@ def _check_time_signature(signature: tuple[int, int] | None) -> tuple[int, int] 
     if signature is None:
         return None
     numerator, denominator = signature
-    _whole(numerator, "time signature numerator", 1, 255)
-    _whole(denominator, "time signature denominator", 1, 32)
+    check_within(numerator, "time signature numerator", 1, 255)
+    check_within(denominator, "time signature denominator", 1, 32)
     if denominator not in _DENOMINATORS:
         raise ValueError(
             f"time signature denominator must be one of {_DENOMINATORS}, not {denominator!r}"
@@ -150,7 +147,7 @@ class Clip:
         object.__setattr__(self, "notes", notes_)
         object.__setattr__(self, "length", length_)
         object.__setattr__(self, "name", name)
-        object.__setattr__(self, "channel", _whole(channel, "channel", 1, 16))
+        object.__setattr__(self, "channel", check_within(channel, "channel", 1, 16))
         object.__setattr__(self, "tempo", _check_tempo(tempo))
         object.__setattr__(self, "time_signature", _check_time_signature(time_signature))
 

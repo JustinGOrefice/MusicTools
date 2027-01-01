@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from musictools.checks import check_int
 from musictools.drums.notation import parse_pattern
 from musictools.drums.pattern import DrumPattern
 
@@ -34,9 +35,11 @@ class Style(StrEnum):
         for style in cls:
             if style.value.replace("-", "") == key:
                 return style
-        choices = ", ".join(style.value for style in cls)
-        raise ValueError(f"unknown style {name!r}; choose one of: {choices}")
+        raise ValueError(f"unknown style {name!r}; choose one of: {STYLE_NAMES}")
 
+
+STYLE_NAMES = ", ".join(style.value for style in Style)
+"""Every style, as the command line names them."""
 
 _NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
@@ -471,8 +474,7 @@ def pick_preset(style: Style, seed: int) -> Preset:
     seed's place in the style's presets, counted round."""
     if not isinstance(style, Style):
         raise TypeError(f"style must be a Style, such as Style.TRAP, not {style!r}")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise TypeError(f"seed must be an int, not {seed!r}")
+    check_int(seed, "seed")
     choices = presets_for(style)
     return choices[seed % len(choices)]
 

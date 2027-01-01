@@ -6,9 +6,8 @@ from dataclasses import replace
 
 from musictools.command import (
     HIGHEST_BPM,
-    HIGHEST_OCTAVE,
     LOWEST_BPM,
-    LOWEST_OCTAVE,
+    MAX_COUNT,
     CommandError,
     choose_seed,
     file_targets,
@@ -27,7 +26,9 @@ from musictools.midi import Clip, midi_bytes
 from musictools.theory import SCALES, Key, parse_tonic
 
 DEFAULT_BARS = 4
-MAX_COUNT = 100
+LOWEST_OCTAVE, HIGHEST_OCTAVE = -2, 7
+"""The octaves a melody can start in, numbered as in Ableton Live, where middle C is C3. From
+octave 8, every style's range goes past the top of the MIDI range."""
 PLAIN_TEMPO = 90
 """The tempo of a melody in no style, a middling one for hip hop."""
 

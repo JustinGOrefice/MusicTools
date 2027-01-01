@@ -5,10 +5,7 @@ from enum import StrEnum
 from fractions import Fraction
 from random import Random
 
-from musictools.midi import Beats
-
-BEATS_PER_BAR = 4
-"""Motifs are in 4/4."""
+from musictools.midi import BEATS_PER_BAR, Beats
 
 FEWEST_NOTES = 2
 """The fewest notes `onsets` starts, so that a motif moves however sparse it is."""

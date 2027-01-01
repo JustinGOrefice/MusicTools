@@ -12,8 +12,9 @@ from random import Random
 
 from musictools.drums.pattern import (
     ACCENT,
-    BEATS_PER_BAR,
+    ACCENT_FROM,
     GHOST,
+    GHOST_UP_TO,
     NORMAL,
     DrumPattern,
     Hit,
@@ -28,10 +29,8 @@ from musictools.feel import (
     swing_time,
     vary_velocity,
 )
-from musictools.midi import TICKS_PER_BEAT
+from musictools.midi import BEATS_PER_BAR, TICKS_PER_BEAT
 
-_ACCENT_FROM = 115  # the same buckets the step-notation formatter prints
-_GHOST_UP_TO = 75
 _ANCHORS = {Instrument.KICK, Instrument.SNARE, Instrument.CLAP}
 _BACKBEATS = (Instrument.SNARE, Instrument.CLAP, Instrument.RIM)
 _ROLL_STEPS = (Fraction(1, 8), Fraction(1, 6), Fraction(1, 12))  # 32nds and two triplets
@@ -77,9 +76,9 @@ def dynamics(
     ghost, normal, accent = levels
 
     def level(velocity: int) -> int:
-        if velocity >= _ACCENT_FROM:
+        if velocity >= ACCENT_FROM:
             return accent
-        return ghost if velocity <= _GHOST_UP_TO else normal
+        return ghost if velocity <= GHOST_UP_TO else normal
 
     return _rebuild(
         pattern,

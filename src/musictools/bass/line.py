@@ -15,16 +15,15 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 
-from musictools.drums.pattern import BEATS_PER_BAR, DrumPattern, Hit, Instrument
+from musictools.checks import check_int, check_share, check_within
+from musictools.drums.pattern import DrumPattern, Hit, Instrument
 from musictools.drums.presets import Style
 from musictools.melody.harmony import chords_by_bar, progression_in_key
-from musictools.melody.settings import check_int, check_share
-from musictools.midi import Clip, Note
-from musictools.theory import Chord, Key, Numeral
+from musictools.midi import BEATS_PER_BAR, Clip, Note
+from musictools.theory import Chord, Key, Numeral, octave_start
 
 _OCTAVE = 12
 _FIFTH = 7
-_OCTAVE_OFFSET = 2  # MIDI 0 is in octave -2, so octave n starts at (n + 2) * 12
 _WIDEST_STEP = 3  # no scale leaves a gap wider than a minor third
 
 LOWEST_OCTAVE, HIGHEST_OCTAVE = -1, 6
@@ -79,10 +78,7 @@ class BassSettings:
     steps: float = 1.0
 
     def __post_init__(self) -> None:
-        if check_int(self.octave, "octave") not in range(LOWEST_OCTAVE, HIGHEST_OCTAVE + 1):
-            raise ValueError(
-                f"octave must be from {LOWEST_OCTAVE} to {HIGHEST_OCTAVE}, not {self.octave}"
-            )
+        check_within(self.octave, "octave", LOWEST_OCTAVE, HIGHEST_OCTAVE)
         check_share(self.density, "density", zero=False)
         check_share(self.hold, "hold")
         check_share(self.moves, "moves")
@@ -102,7 +98,7 @@ class BassSettings:
     def pitch_range(self) -> tuple[int, int]:
         """The lowest and highest pitch the bass can play: a scale step below the
         octave the roots sit in, to an octave above it."""
-        bottom = (self.octave + _OCTAVE_OFFSET) * _OCTAVE
+        bottom = octave_start(self.octave)
         return bottom - _WIDEST_STEP, bottom + 2 * _OCTAVE - 1
 
 
@@ -152,7 +148,7 @@ def _root_class(chord: Chord, key: Key) -> int:
 def _roots(key: Key, bars: int, settings: BassSettings, chords: Sequence[Chord]) -> list[int]:
     """Each bar's root, as a pitch in the octave the roots sit in: the tonic, or the root
     of each bar's chord."""
-    bottom = (settings.octave + _OCTAVE_OFFSET) * _OCTAVE
+    bottom = octave_start(settings.octave)
     if not chords:
         return [bottom + key.pitch_classes[0]] * bars
     if len(chords) != bars:

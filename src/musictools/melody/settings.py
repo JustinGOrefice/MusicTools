@@ -1,38 +1,14 @@
 """The settings a motif is made with, shared by the rhythm, the pitch walk and the phrases."""
 
-import math
-import numbers
 from dataclasses import dataclass
 from fractions import Fraction
 
-from musictools.melody.rhythm import BEATS_PER_BAR, Grid
-from musictools.midi import Beats
+from musictools.checks import check_int, check_share, check_within
+from musictools.melody.rhythm import Grid
+from musictools.midi import BEATS_PER_BAR, Beats
 from musictools.theory import HIGHEST_PITCH, Key, pitch_name
 
 _BARS = (1, 2)
-_SPANS = range(7, 25)  # a fifth to two octaves
-_LEAPS = range(3, 13)  # a minor third to an octave
-
-
-def check_int(value: int, what: str) -> int:
-    """Refuse anything but an int, bools included, naming the setting."""
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{what} must be an int, not {value!r}")
-    return value
-
-
-def check_share(value: float, what: str, *, zero: bool = True) -> None:
-    """Check that a setting is a number from 0 to 1, or above 0 when `zero` is false."""
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
-        raise TypeError(f"{what} must be a number from 0 to 1, not {value!r}")
-    if not math.isfinite(value) or not 0 <= value <= 1 or (value == 0 and not zero):
-        limits = "from 0 to 1" if zero else "more than 0 and at most 1"
-        raise ValueError(f"{what} must be {limits}, not {value}")
-
-
-def _check_within(value: int, what: str, allowed: range) -> None:
-    if check_int(value, what) not in allowed:
-        raise ValueError(f"{what} must be from {allowed[0]} to {allowed[-1]}, not {value}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,9 +71,9 @@ class MotifSettings:
         check_share(self.density, "density", zero=False)
         check_share(self.syncopation, "syncopation")
         check_int(self.octave, "octave")
-        _check_within(self.span, "span", _SPANS)
+        check_within(self.span, "span", 7, 24)  # a fifth to two octaves
         check_share(self.leaps, "leaps")
-        _check_within(self.largest_leap, "largest_leap", _LEAPS)
+        check_within(self.largest_leap, "largest_leap", 3, 12)  # a minor third to an octave
         check_share(self.repeats, "repeats")
         check_share(self.arpeggio, "arpeggio")
         moves = self.leaps + self.repeats + self.arpeggio

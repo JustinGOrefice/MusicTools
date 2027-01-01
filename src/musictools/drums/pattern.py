@@ -7,15 +7,17 @@ from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
 
-from musictools.midi import Beats
-
-BEATS_PER_BAR = 4
-"""Patterns are in 4/4."""
+from musictools.checks import check_within
+from musictools.midi import BEATS_PER_BAR, Beats
 
 GHOST = 50
 NORMAL = 100
 ACCENT = 127
 """Velocities for a ghost note, an ordinary hit and an accent."""
+GHOST_UP_TO = 75
+ACCENT_FROM = 115
+"""A hit this soft or softer is a ghost note, and one this loud or louder is an accent: step
+notation prints it as one, and `dynamics` sets its velocity as one."""
 
 
 class Instrument(StrEnum):
@@ -46,15 +48,6 @@ class Instrument(StrEnum):
             raise ValueError(f"unknown instrument {name!r}; choose one of: {choices}") from None
 
 
-def _whole(value: int, what: str, low: int, high: int | None = None) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{what} must be an int, not {value!r}")
-    if value < low or (high is not None and value > high):
-        limits = f"from {low} to {high}" if high is not None else f"at least {low}"
-        raise ValueError(f"{what} must be {limits}, not {value}")
-    return value
-
-
 @dataclass(frozen=True, slots=True, init=False)
 class Hit:
     """One drum hit: where it falls, in beats from the start of the pattern, and how hard."""
@@ -71,7 +64,7 @@ class Hit:
         if position < 0:
             raise ValueError(f"position must not be negative, not {position}")
         object.__setattr__(self, "position", Fraction(position))
-        object.__setattr__(self, "velocity", _whole(velocity, "velocity", 1, 127))
+        object.__setattr__(self, "velocity", check_within(velocity, "velocity", 1, 127))
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -86,7 +79,7 @@ class DrumPattern:
     tracks: tuple[tuple[Instrument, tuple[Hit, ...]], ...]
 
     def __init__(self, bars: int, tracks: Mapping[Instrument, Iterable[Hit]]) -> None:
-        _whole(bars, "bars", 1)
+        check_within(bars, "bars", 1)
         length = bars * BEATS_PER_BAR
         checked = []
         for instrument, hits in tracks.items():
@@ -128,7 +121,7 @@ def _position(hit: Hit) -> Fraction:
 
 def repeat(pattern: DrumPattern, bars: int) -> DrumPattern:
     """Loop a pattern from its start until it is `bars` long, cutting the last loop short."""
-    _whole(bars, "bars", 1)
+    check_within(bars, "bars", 1)
     end = bars * BEATS_PER_BAR
     loops = math.ceil(bars / pattern.bars)
     tracks = {

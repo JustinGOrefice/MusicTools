@@ -8,8 +8,7 @@ ends, so two chords over four bars alternate.
 import math
 from collections.abc import Iterable, Sequence
 
-from musictools.melody.rhythm import BEATS_PER_BAR
-from musictools.midi import Note
+from musictools.midi import BEATS_PER_BAR, Note
 from musictools.theory import Chord, Key, Numeral, parse_progression
 
 _OCTAVE = 12
