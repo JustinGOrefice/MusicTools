@@ -423,6 +423,9 @@ class Numeral:
 
         A flat on the third, sixth or seventh of a minor key names the note the key
         already has, so "i bVI bIII bVII" and "i VI III VII" are the same chords.
+
+        The root is written on its degree's letter, as in E# for VII in F# major. Where that
+        would take three sharps, as in F### for #III in D# major, it is G# instead.
         """
         minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004  (the thirds)
         steps = _MINOR_STEPS if minor else _MAJOR_STEPS
@@ -430,7 +433,10 @@ class Numeral:
         shift = 0 if already_flat and self.shift < 0 else self.shift
         root = (key.pitch_classes[0] + steps[self.degree] + shift) % _OCTAVE
         letter = _LETTERS[(_LETTERS.index(key.tonic[0]) + self.degree) % len(_LETTERS)]
-        return Chord(_spell(letter, root), self.quality)
+        name = _spell(letter, root)
+        if not _CHORD_ROOT.fullmatch(name):
+            name = _SHARP_NAMES[root]
+        return Chord(name, self.quality)
 
 
 def parse_chord(text: str) -> Chord | Numeral:
