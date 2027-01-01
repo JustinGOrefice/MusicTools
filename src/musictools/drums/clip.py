@@ -17,7 +17,7 @@ def to_clip(
     drum_map: DrumMap = GENERAL_MIDI,
     *,
     name: str = "",
-    tempo: float | None = None,
+    tempo: float | Fraction | None = None,
 ) -> Clip:
     """The pattern as a 4/4 clip on the drum channel, each hit on its instrument's note.
 

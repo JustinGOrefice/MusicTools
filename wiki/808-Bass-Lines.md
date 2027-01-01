@@ -13,8 +13,9 @@ Drums to match: musictools drums generate --preset trap-sparse-kick --seed 7
 so the two lock together. It doesn't read the drums' MIDI file. Instead it makes the
 drums again from the options `drums generate` was given: the same `--style` or
 `--preset`, `--seed`, `--bars`, `--swing` and `--rolls` give the same kicks, swing and
-fills included. It prints the `drums generate` command that makes those drums, at the
-same tempo, so you can also start from the bass.
+fills included, on the same versions of MusicTools and Python. It prints the
+`drums generate` command that makes those drums, at the same tempo, so you can also start
+from the bass.
 
 - **Rhythm**: the first kick in each bar always starts a note, and `--density` sets the
   share of the other kicks that do. Each note takes its kick's velocity. A note is

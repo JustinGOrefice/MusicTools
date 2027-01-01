@@ -93,5 +93,9 @@ max-complexity = 10
 [tool.mypy]
 python_version = "3.15"
 strict = true
-packages = ["musictools"]
+files = ["src", "tests"]
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = "mido.*"  # has no type information; only the tests use it
+ignore_missing_imports = true
