@@ -25,7 +25,8 @@ to date with `main`. When several are approved together, press "Update branch" o
 one after each merge; that keeps its approval. The owner reviews and merges majors by hand,
 and every update to actions.
 
-CI runs the tests on Windows as well as on Linux. The tools behind the checks are pinned:
+CI runs the tests on Windows as well as on Linux, and a pull request needs both to pass
+before it can merge. The tools behind the checks are pinned:
 actions to commits, and uv and pip-audit to the versions in `uv.lock`. Those two have
 dependency groups of their own, `ci` and `audit`, which `uv sync` leaves out, and Dependabot
 raises them with the other Python packages. gitleaks is raised by hand, in
