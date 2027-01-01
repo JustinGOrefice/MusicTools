@@ -1,5 +1,6 @@
+import hashlib
 from fractions import Fraction
-from itertools import pairwise
+from itertools import pairwise, product
 from random import Random
 
 import pytest
@@ -28,8 +29,10 @@ from musictools.drums import (
     repeat,
     rolls,
     swing,
+    to_clip,
 )
 from musictools.drums.feel import _drop_kick, _open_hat, _snare_run
+from musictools.midi import midi_bytes
 
 F = Fraction
 KICK, SNARE, CLAP, RIM = Instrument.KICK, Instrument.SNARE, Instrument.CLAP, Instrument.RIM
@@ -391,3 +394,29 @@ def test_play_preset_takes_swing_and_rolls_in_place_of_the_styles() -> None:
 
     assert play_preset(preset, 4, 4, swing=66, rolls=0.5) == apply_feel(preset.pattern, feel, 4, 4)
     assert play_preset(preset, 4, 4, swing=66, rolls=0.5) != play_preset(preset, 4, 4)
+
+
+PINNED = {
+    Style.BOOM_BAP: "615771148081049834659c1e93fd92fa95e8797f46a19ac8a442ce7dbe58f49b",
+    Style.TRAP: "96f453c18195dce1f4140ecac91bdd4ed41c76b0fd59d1c2e2060dd27293b6e9",
+    Style.DRILL: "af024d54b17fb007484193ceb44dc706b24ee284f1f3ac23418b42b858810dea",
+    Style.LOFI: "5d7a42b109faf7088d21b19ec699f74ab327bf2713ae72381d2b06140df4a800",
+    Style.WEST_COAST: "64d2de5535f4cc15ca1f5505c3027cbf4ec373e528279c9b8a1b5642438d05ea",
+    Style.CRUNK: "dd5389d97593f015b82cbcd4e4f7b33663d3962202bdb99ae25c283a30f5e08c",
+    Style.MEMPHIS: "c4121962e2bc84bab18bb915fe308fed7c6708fa88f6076cd4fea032113f95a3",
+    Style.BOUNCE: "b57942b8c4dc103ed9716f6aec8796df254dcbce36d84b1cb8ffd2e86f68a077",
+    Style.ELECTRO: "329cf15788a41d114b0708b8fb04ed0389d69524b741c81a9198213163e2394e",
+    Style.JERSEY_CLUB: "0804fbf2e481b929c9f5b428f899ad8b7ecfe5f6377d4aeb572eee3838719100",
+}
+
+
+@pytest.mark.parametrize("style", list(Style))
+def test_a_styles_known_patterns_come_out_the_same_in_every_run(style: Style) -> None:
+    # pinned from main at 5afb239, so that a change to a preset, a style's feel or the code
+    # they share that moves, adds or drops a hit, or plays one louder or softer, fails.
+    # Listen to such a change before updating the style's digest.
+    digest = hashlib.sha256()
+    for preset, bars, seed in product(presets_for(style), (4, 8), range(10)):
+        digest.update(midi_bytes(to_clip(play_preset(preset, seed, bars))))
+
+    assert digest.hexdigest() == PINNED[style]
