@@ -13,16 +13,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The job names below are the required checks in .github/rulesets/protect-main.json.
-# Rename a job there too, or pull requests will wait forever for the old name.
+# The job names below, but for "Tests on Windows", are the required checks in
+# .github/rulesets/protect-main.json. Rename a job there too, or pull requests will wait
+# forever for the old name.
 jobs:
   quality:
     name: Lint, types, tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The uv in uv.lock, which Dependabot raises with the other Python packages.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version-file: uv.lock
           enable-cache: true
       - run: uv sync --locked
       - name: Lint
@@ -34,20 +37,38 @@ jobs:
       - name: Tests (80% coverage floor)
         run: uv run pytest
 
+  # The tests again on Windows, where paths differ: `--out bap.mid\` names a folder there.
+  # Without coverage, as the job above holds it to the floor.
+  windows:
+    name: Tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: uv.lock
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Tests
+        run: uv run pytest --no-cov
+
   audit:
     name: Audit dependencies
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      # Audit exactly what uv.lock pins, dev tools included.
+        with:
+          version-file: uv.lock
+      # Audit exactly what uv.lock pins, dev tools and pip-audit itself included.
       - name: Export locked dependencies
         run: >-
           uv export --locked --all-groups --all-extras --no-emit-project
           --format requirements.txt --output-file "$RUNNER_TEMP/requirements.txt"
       - name: Audit locked dependencies
         run: >-
-          uvx pip-audit --no-deps --disable-pip
+          uv run --locked --only-group audit pip-audit --no-deps --disable-pip
           --requirement "$RUNNER_TEMP/requirements.txt"
 
   secrets:
