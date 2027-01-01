@@ -7,14 +7,17 @@ coding-agent conventions.
 
 ```bash
 uv run pre-commit install     # once per clone: hooks run on commit and push
-uv run pre-commit run --all-files
+uv run pre-commit run --all-files   # every hook but the tests, which run on push
 
 uv run ruff check --fix && uv run ruff format
 uv run mypy
 uv run pytest                 # fails below 80% coverage
 ```
 
-Every check runs again in CI. `main` is protected: changes go through a pull request, the
+CI runs lint, types, the tests and the secret scan again, with CodeQL, a dependency audit
+and a review of changed dependencies.
+
+`main` is protected: changes go through a pull request, the
 checks must pass, and pull requests are squash-merged. Dependabot opens weekly pull
 requests, and each one waits for the owner, since Claude's review skips them. A minor or
 patch update merges itself once the owner has approved it, CI passes and its branch is up
