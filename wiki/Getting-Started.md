@@ -18,6 +18,11 @@ tempo, and seed. A fixed seed makes the same output again when the
 options are unchanged. Leave out `--seed` to get a new pattern; the chosen seed is printed
 so you can reuse it.
 
+That holds until you update MusicTools or move to another version of Python, such as from
+3.15 to 3.16. After that, the same seed can make a different file: a style may have been
+tuned, and Python does not promise that its random choices stay the same between versions.
+So keep the MIDI files you like, not only their seeds.
+
 Make a melody in the same key and style:
 
 ```bash
@@ -30,8 +35,8 @@ Make an 808 line over a generated drum preset:
 uv run musictools bass generate --key "F# minor" --preset trap-sparse-kick --seed 7
 ```
 
-For the bass and drums to match, use the same preset, seed, bar count, swing, and rolls.
-The bass command prints the matching drum command.
+For the bass and drums to match, use the same preset, seed, bar count, swing, and rolls,
+and make both on the same versions. The bass command prints the matching drum command.
 
 ## Bring the files into a DAW
 

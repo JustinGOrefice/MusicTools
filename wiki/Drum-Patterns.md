@@ -12,10 +12,11 @@ uv run musictools drums generate --preset boom-bap-classic --swing 62 --out bap.
 to the length you ask for and, in every style but Jersey club, varies the last bar of
 every 4 with a fill. Then, as the
 style calls for, it varies the velocities, rolls the hats, swings, and loosens the timing.
-The seed decides every random choice, so the same seed and options always give the same
-file. Without `--seed`, a new seed is chosen and printed. The file is named after the
-preset and seed, like `PRESET-SEED.mid`, and so is the track inside it, even with `--out`,
-so you can always make it again.
+The seed decides every random choice, so the same seed and options give the same file, on
+the [same versions](Getting-Started#install-and-generate) of MusicTools and Python.
+Without `--seed`, a new seed is chosen and printed. The file is named after the preset and
+seed, like `PRESET-SEED.mid`, and so is the track inside it, even with `--out`, so you can
+make it again with the same options.
 
 | Option | Default | |
 | --- | --- | --- |

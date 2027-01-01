@@ -5,7 +5,7 @@ and 808 bass lines as MIDI files you can drag into Ableton Live or another DAW.
 
 The project is in early development; the drum, melody, and bass generators work. Generation
 is local and deterministic when you provide a seed, so you can reproduce a file from its
-command and options.
+command and options with the same version of MusicTools and Python.
 
 ## How it works
 
