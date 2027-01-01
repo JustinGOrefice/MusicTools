@@ -98,6 +98,15 @@ def test_bad_map_files_name_the_file_and_the_problem(
         load_drum_map(write(tmp_path, text))
 
 
+@pytest.mark.parametrize("encoding", ["utf-16", "latin-1"])
+def test_a_map_file_that_is_not_utf_8_is_named(tmp_path: Path, encoding: str) -> None:
+    path = tmp_path / "kit.toml"
+    path.write_bytes("kick = 36  # caf\u00e9\n".encode(encoding))
+
+    with pytest.raises(ValueError, match=r"kit\.toml: not UTF-8 text, which TOML has to be$"):
+        load_drum_map(path)
+
+
 def test_a_missing_map_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_drum_map(tmp_path / "nope.toml")

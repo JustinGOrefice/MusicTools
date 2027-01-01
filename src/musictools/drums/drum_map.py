@@ -93,6 +93,8 @@ def load_drum_map(path: str | PathLike[str]) -> DrumMap:
             table = tomllib.load(file)
     except tomllib.TOMLDecodeError as error:
         raise ValueError(f"{source}: not valid TOML: {error}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{source}: not UTF-8 text, which TOML has to be") from None
     notes: dict[Instrument, int | str] = {}
     for name, value in table.items():
         try:
