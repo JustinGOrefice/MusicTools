@@ -552,6 +552,10 @@ def test_bad_numerals_are_refused(
         ("F# minor", "bII bv", "G Cm"),  # other flats lower
         ("C major", "bVI bIII bVII", "Ab Eb Bb"),
         ("F# major", "vii°", "E#dim"),
+        ("D# major", "I III #II", "D# F## E##"),  # two sharps are kept
+        ("D# major", "#III #vii°", "G# D#dim"),  # F### and C### by their letters
+        ("G# major", "#VII7", "G#7"),
+        ("A# major pentatonic", "#III #VI #VII", "D# G# A#"),
         ("C major", "F#m", "F#m"),  # a name is the same chord in any key
     ],
 )
@@ -559,6 +563,19 @@ def test_numerals_name_chords_in_a_key(key: str, progression: str, chords: str) 
     in_key = [chord.in_key(Key.parse(key)) for chord in parse_progression(progression)]
 
     assert " ".join(map(str, in_key)) == chords
+
+
+@pytest.mark.parametrize("scale", SCALES, ids=lambda scale: scale.name)
+@pytest.mark.parametrize("tonic", TONICS)
+def test_a_sharp_or_flat_moves_any_numerals_root_a_semitone(tonic: str, scale: Scale) -> None:
+    key = Key(tonic, scale)
+    for degree in range(7):
+        flat, plain, sharp = (
+            Numeral(degree, shift, MAJOR_CHORD).in_key(key).pitch_classes[0] for shift in (-1, 0, 1)
+        )
+        assert (sharp - plain) % 12 == 1
+        # A minor key's third, sixth and seventh are flat already.
+        assert (plain - flat) % 12 in ({0, 1} if degree in {2, 5, 6} else {1})
 
 
 @pytest.mark.parametrize(
