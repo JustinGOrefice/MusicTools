@@ -107,6 +107,15 @@ def test_a_map_file_that_is_not_utf_8_is_named(tmp_path: Path, encoding: str) ->
         load_drum_map(path)
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_a_map_file_can_start_with_a_byte_order_mark(tmp_path: Path, newline: str) -> None:
+    # As Windows PowerShell 5.1 saves one with `Set-Content -Encoding utf8`.
+    path = tmp_path / "kit.toml"
+    path.write_bytes(b"\xef\xbb\xbf" + f'kick = 36{newline}snare = "D1"{newline}'.encode())
+
+    assert load_drum_map(path) == DrumMap({KICK: 36, SNARE: 38})
+
+
 def test_a_missing_map_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_drum_map(tmp_path / "nope.toml")

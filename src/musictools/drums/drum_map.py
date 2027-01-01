@@ -89,8 +89,9 @@ def load_drum_map(path: str | PathLike[str]) -> DrumMap:
     """
     source = Path(path)
     try:
-        with source.open("rb") as file:
-            table = tomllib.load(file)
+        # Windows PowerShell 5.1 and older Notepads start a UTF-8 file with a byte order
+        # mark, which "utf-8-sig" skips and tomllib refuses.
+        table = tomllib.loads(source.read_bytes().decode("utf-8-sig"))
     except tomllib.TOMLDecodeError as error:
         raise ValueError(f"{source}: not valid TOML: {error}") from None
     except UnicodeDecodeError:

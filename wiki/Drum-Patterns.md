@@ -104,7 +104,7 @@ E1: put a squeak or a vocal chop on that pad.
 
 If your kit puts its drums on other notes, write a drum map: a TOML file with one
 `drum = note` line per drum. A note is a MIDI number (0 to 127) or a name in Live's
-octave numbering, where middle C is C3.
+octave numbering, where middle C is C3. Save the file as UTF-8 text.
 
 ```toml
 # my-kit.toml
