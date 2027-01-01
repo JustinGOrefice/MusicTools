@@ -34,7 +34,7 @@ style chose the scale from a tonic alone.
 | `--seed N` | a new one, printed | Any whole number from 0 |
 | `--count N` | 1 | How many melodies, 1 to 100: see [Several at once](#several-at-once) |
 | `--out PATH` | `KEY-STYLE-SEED.mid` | A path ending in `.mid` names the file. Anything else is a folder, made if it is not there, that the melodies go in under their names. |
-| `--force` | off | Replace files already there. Without it, nothing is overwritten. |
+| `--force` | off | Replace files already there. If one cannot be replaced, none are. Without it, nothing is overwritten. |
 
 ### Several at once
 

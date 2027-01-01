@@ -7,7 +7,8 @@ import os
 import re
 import secrets
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from musictools.drums.presets import Preset, Style, get_preset
@@ -180,8 +181,72 @@ def _make_folders(paths: Iterable[Path]) -> None:
             raise CommandError(f"cannot make folder {folder}: {error.strerror or error}") from None
 
 
+@contextmanager
+def _writing(path: Path) -> Iterator[None]:
+    """Report a file that cannot be written as the command's error."""
+    try:
+        yield
+    except OSError as error:
+        raise CommandError(f"cannot write {path}: {error.strerror or error}") from None
+
+
+def _old_contents(path: Path) -> bytes | None:
+    """What a file holds, or None if it is not there. Opened for writing as well, so that
+    one that is locked, read-only or a folder fails here, before anything is changed."""
+    try:
+        with path.open("r+b") as file:
+            return file.read()
+    except FileNotFoundError:
+        return None
+
+
+def _put_back(changed: Iterable[Path], old: Mapping[Path, bytes | None]) -> list[Path]:
+    """Undo the changes to some files, and return any that could not be put back."""
+    stuck = []
+    for path in changed:
+        contents = old[path]
+        try:
+            if contents is None:
+                path.unlink()
+            else:
+                path.write_bytes(contents)
+        except OSError:
+            stuck.append(path)
+    return stuck
+
+
+def _replace_files(files: Sequence[tuple[Path, bytes]]) -> None:
+    """Write every file over what is there, or if one cannot be written, leave them all as
+    they were.
+
+    They are written in place, rather than beside the old ones and swapped in: Windows
+    refuses to swap a file that another program only has open to read, and a swap would
+    lose a file's permissions and links.
+    """
+    old: dict[Path, bytes | None] = {}
+    for path, _ in files:
+        with _writing(path):
+            old[path] = _old_contents(path)
+    changed: list[Path] = []
+    try:
+        for path, data in files:
+            with _writing(path), path.open("wb") as file:
+                changed.append(path)
+                file.write(data)
+    except CommandError as failure:
+        stuck = _put_back(changed, old)
+        if stuck:
+            names = ", ".join(map(str, stuck))
+            raise CommandError(f"{failure}; could not put back {names}") from None
+        raise
+    except KeyboardInterrupt:
+        _put_back(changed, old)
+        raise
+
+
 def write_files(files: Sequence[tuple[Path, bytes]], *, force: bool) -> None:
-    """Write every file, or none if any is already there and `force` is off. The folders
+    """Write every file, or none if any is already there and `force` is off. With `force`,
+    files already there are replaced, all of them or, if one cannot be, none. The folders
     they go in are made first if they are not there."""
     taken = [str(path) for path, _ in files if path.exists()]
     if taken and not force:
@@ -189,9 +254,9 @@ def write_files(files: Sequence[tuple[Path, bytes]], *, force: bool) -> None:
         them = "it" if len(taken) == 1 else "them"
         raise CommandError(f"{', '.join(taken)} {exist}; pass --force to replace {them}")
     _make_folders(path for path, _ in files)
+    if force:
+        _replace_files(files)
+        return
     for path, data in files:
-        try:
-            with path.open("wb" if force else "xb") as file:
-                file.write(data)
-        except OSError as error:
-            raise CommandError(f"cannot write {path}: {error.strerror or error}") from None
+        with _writing(path), path.open("xb") as file:
+            file.write(data)

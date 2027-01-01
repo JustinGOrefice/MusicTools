@@ -51,7 +51,7 @@ sorts beside `trap-sparse-kick-7.mid`. So does the track inside it, even with `-
 | `--take N` | 1 | Which line over the drums |
 | `--count N` | 1 | How many lines, 1 to 100, one for each take up from `--take` |
 | `--out PATH` | the name above | A path ending in `.mid` names the file, numbered -1, -2 for several. Anything else is a folder, made if it is not there. |
-| `--force` | off | Replace files already there |
+| `--force` | off | Replace files already there. If one cannot be replaced, none are. |
 
 | Style | Notes on the kicks | Held | Moves |
 | --- | --- | --- | --- |
