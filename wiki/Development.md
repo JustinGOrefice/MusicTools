@@ -16,8 +16,9 @@ uv run pytest                 # fails below 80% coverage
 
 Every check runs again in CI. `main` is protected: changes go through a pull request, the
 checks must pass, and pull requests are squash-merged. Dependabot opens weekly pull
-requests. Minor and patch updates merge themselves once CI passes; majors wait for review,
-and so do updates to actions.
+requests, and each one waits for the owner, since Claude's review skips them. A minor or
+patch update merges itself once the owner has approved it and CI passes. The owner reviews
+and merges majors by hand, and every update to actions.
 
 Update the matching page in `wiki/` when commands, options, presets, or user-visible
 behaviour changes. Update README.md when setup or the quick start changes; keep detailed
