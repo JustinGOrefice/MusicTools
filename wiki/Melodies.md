@@ -40,8 +40,8 @@ style chose the scale from a tonic alone.
 
 `--count N` makes N melodies, one for each seed counting up from `--seed`, or from a seed
 chosen and printed. Each gets its own line with its key, form and seed, so you can make a
-favourite again on its own, or try it with other options. The same `--seed` and `--count`
-make the same set every time.
+favourite again on its own, or try it with other options. The same `--seed`, `--count`
+and other options make the same set, on the same versions of MusicTools and Python.
 
 ```
 $ uv run musictools melody generate --key "C phrygian" --count 5 --out ideas/ --seed 120

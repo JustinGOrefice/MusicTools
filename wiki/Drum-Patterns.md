@@ -16,7 +16,7 @@ The seed decides every random choice, so the same seed and options give the same
 the [same versions](Getting-Started#install-and-generate) of MusicTools and Python.
 Without `--seed`, a new seed is chosen and printed. The file is named after the preset and
 seed, like `PRESET-SEED.mid`, and so is the track inside it, even with `--out`, so you can
-always make it again.
+make it again with the same options.
 
 | Option | Default | |
 | --- | --- | --- |

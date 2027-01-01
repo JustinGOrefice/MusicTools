@@ -18,10 +18,10 @@ tempo, and seed. A fixed seed makes the same output again when the
 options are unchanged. Leave out `--seed` to get a new pattern; the chosen seed is printed
 so you can reuse it.
 
-That holds on the same version of MusicTools and of Python (3.15, say). A later version of
-either can make a different file from the same seed: a style may be tuned, and Python does
-not promise that its random choices stay the same between versions. So keep the MIDI files
-you like, not only their seeds.
+That holds until you update MusicTools or move to another version of Python, such as from
+3.15 to 3.16. After that, the same seed can make a different file: a style may have been
+tuned, and Python does not promise that its random choices stay the same between versions.
+So keep the MIDI files you like, not only their seeds.
 
 Make a melody in the same key and style:
 
