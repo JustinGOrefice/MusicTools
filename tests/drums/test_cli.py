@@ -345,6 +345,7 @@ def test_generate_refuses_a_drum_map_missing_a_drum(
     [
         (None, "cannot read drum map missing.toml: No such file or directory"),
         (b"kick = = 36\n", "bad drum map missing.toml: not valid TOML"),
+        (b"\xff\xfe", "bad drum map missing.toml: not UTF-8 text"),
         (b"gong = 56\n", "bad drum map missing.toml: unknown instrument 'gong'"),
         (b"kick = true\n", "bad drum map missing.toml: "),
     ],

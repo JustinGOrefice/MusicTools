@@ -427,7 +427,7 @@ class Numeral:
         The root is written on its degree's letter, as in E# for VII in F# major. Where that
         would take three sharps, as in F### for #III in D# major, it is G# instead.
         """
-        minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004
+        minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004  (the thirds)
         steps = _MINOR_STEPS if minor else _MAJOR_STEPS
         already_flat = minor and _MINOR_STEPS[self.degree] < _MAJOR_STEPS[self.degree]
         shift = 0 if already_flat and self.shift < 0 else self.shift

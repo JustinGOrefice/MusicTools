@@ -30,7 +30,7 @@ uv run musictools melody generate --key "F# minor" --style trap --chords "i VI I
 The melody uses chord roots to guide each bar and favors available chord tones. The bass
 uses the chord root as its bar's anchor while still choosing playable tones from the
 scale. If a progression contains notes outside the key, the generators use only the
-compatible notes they can play.
+compatible notes they can play. A chord with none of the key's notes is refused.
 
 ## MIDI pitch and octave names
 
