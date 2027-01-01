@@ -435,6 +435,8 @@ def test_generate_into_a_folder(here: Path, capsys: pytest.CaptureFixture[str], 
         ("beats/", Path("beats", "lofi-sleepy-8.mid")),
         (f"beats{os.sep}", Path("beats", "lofi-sleepy-8.mid")),
         ("beats", Path("beats", "lofi-sleepy-8.mid")),  # not a .mid file, so a folder
+        ("bap.mid/", Path("bap.mid", "lofi-sleepy-8.mid")),  # a folder, by its last character
+        (f"bap.mid{os.sep}", Path("bap.mid", "lofi-sleepy-8.mid")),
         ("beats/bap", Path("beats", "bap", "lofi-sleepy-8.mid")),
         ("beats/bap.mid", Path("beats", "bap.mid")),
         ("beats/bap.MIDI", Path("beats", "bap.MIDI")),
