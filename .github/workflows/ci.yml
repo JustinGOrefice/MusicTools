@@ -13,9 +13,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The job names below, but for "Tests on Windows", are the required checks in
-# .github/rulesets/protect-main.json. Rename a job there too, or pull requests will wait
-# forever for the old name.
+# The job names below are the required checks in .github/rulesets/protect-main.json.
+# Rename a job there too, or pull requests will wait forever for the old name.
 jobs:
   quality:
     name: Lint, types, tests
