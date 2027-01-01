@@ -14,12 +14,13 @@ note at a time, in 4/4, and comes to rest on the key's tonic or fifth. With `--s
 takes the style's register, rhythm and feel, so it sits over a beat of the same style.
 Without one, it moves in 16ths and is played straight.
 
-The seed decides every random choice, so the same seed and options always give the same
-file. Without `--seed`, a new seed is chosen and printed. The file is named after the key,
-style and seed, like `F#-minor-trap-7.mid`, and so is the track inside it, even with
-`--out`. The name is enough to make the melody again: `--key "F# minor" --style trap
---seed 7`, with the same `--bars`, `--octave`, `--density` and `--chords`. That holds
-even when the style chose the scale from a tonic alone.
+The seed decides every random choice, so the same seed and options give the same file, on
+the [same versions](Getting-Started#install-and-generate) of MusicTools and Python.
+Without `--seed`, a new seed is chosen and printed. The file is named after the key, style
+and seed, like `F#-minor-trap-7.mid`, and so is the track inside it, even with `--out`.
+The name is enough to make the melody again: `--key "F# minor" --style trap --seed 7`,
+with the same `--bars`, `--octave`, `--density` and `--chords`. That holds even when the
+style chose the scale from a tonic alone.
 
 | Option | Default | |
 | --- | --- | --- |
