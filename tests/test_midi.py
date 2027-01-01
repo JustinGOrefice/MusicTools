@@ -272,17 +272,17 @@ def test_invalid_values_are_refused(make: Callable[[], object], message: str) ->
 
 @pytest.mark.parametrize(
     ("make", "message"),
-    [
-        (lambda: Note(60, 0.5, 1), "start must be an int or a Fraction"),
-        (lambda: Note(60, 0, F(1, 3) * 1.0), "duration must be an int or a Fraction"),
+    [  # deliberately wrong types
+        (lambda: Note(60, 0.5, 1), "start must be an int or a Fraction"),  # type: ignore[arg-type]
+        (lambda: Note(60, 0, F(1, 3) * 1.0), "duration must be an int or a Fraction"),  # type: ignore[arg-type]
         (lambda: Note(True, 0, 1), "pitch must be an int"),
-        (lambda: Note(60.0, 0, 1), "pitch must be an int"),
-        (lambda: Clip([(60, 0, 1)], 4), "notes must be Note values"),
-        (lambda: Clip([], 4.0), "length must be an int or a Fraction"),
-        (lambda: Clip([], 4, name=None), "name must be a str"),
-        (lambda: Clip([], 4, tempo="90"), "tempo must be a number"),
+        (lambda: Note(60.0, 0, 1), "pitch must be an int"),  # type: ignore[arg-type]
+        (lambda: Clip([(60, 0, 1)], 4), "notes must be Note values"),  # type: ignore[list-item]
+        (lambda: Clip([], 4.0), "length must be an int or a Fraction"),  # type: ignore[arg-type]
+        (lambda: Clip([], 4, name=None), "name must be a str"),  # type: ignore[arg-type]
+        (lambda: Clip([], 4, tempo="90"), "tempo must be a number"),  # type: ignore[arg-type]
         (lambda: Clip([], 4, tempo=True), "tempo must be a number"),
-        (lambda: Clip([], 4, time_signature=(4, 4.0)), "denominator must be an int"),
+        (lambda: Clip([], 4, time_signature=(4, 4.0)), "denominator must be an int"),  # type: ignore[arg-type]
     ],
 )
 def test_wrong_types_are_refused(make: Callable[[], object], message: str) -> None:
