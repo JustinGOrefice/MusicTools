@@ -12,15 +12,16 @@ from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
 
+from musictools.checks import check_int
 from musictools.drums.feel import STYLE_FEELS
-from musictools.drums.presets import Style
+from musictools.drums.presets import STYLE_NAMES, Style
 from musictools.feel import humanize_notes, swing_notes
 from musictools.melody.harmony import chords_by_bar, progression_in_key
 from musictools.melody.motif import check_key
 from musictools.melody.phrase import PHRASE_BARS, Form, build_phrase
-from musictools.melody.rhythm import BEATS_PER_BAR, Grid
-from musictools.melody.settings import MotifSettings, check_int
-from musictools.midi import Clip, Note
+from musictools.melody.rhythm import Grid
+from musictools.melody.settings import MotifSettings
+from musictools.midi import BEATS_PER_BAR, Clip, Note
 from musictools.theory import (
     DORIAN,
     HARMONIC_MINOR,
@@ -217,8 +218,8 @@ MELODY_STYLES = {
 }
 """Each style's melody settings."""
 
-MELODY_STYLE_NAMES = ", ".join(style.value for style in Style)
-"""The styles melodies come in, as the command line names them."""
+MELODY_STYLE_NAMES = STYLE_NAMES
+"""The styles melodies come in, as the command line names them: every drum style."""
 
 _PLAIN = MelodyStyle(scales=SCALES, motif=MotifSettings(), forms=tuple(Form))
 """A melody in no style: the default motif settings and any form. Its key gives the scale."""

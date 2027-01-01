@@ -20,6 +20,7 @@ from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
 
+from musictools.checks import check_int
 from musictools.melody.harmony import (
     chord_homes,
     chord_tones,
@@ -30,9 +31,9 @@ from musictools.melody.harmony import (
 )
 from musictools.melody.motif import beat_velocity, check_key, motif_notes
 from musictools.melody.pitch import walk
-from musictools.melody.rhythm import BEATS_PER_BAR, note_lengths, onsets, open_steps
-from musictools.melody.settings import MotifSettings, check_int
-from musictools.midi import Clip, Note
+from musictools.melody.rhythm import note_lengths, onsets, open_steps
+from musictools.melody.settings import MotifSettings
+from musictools.midi import BEATS_PER_BAR, Clip, Note
 from musictools.theory import HIGHEST_PITCH, LOWEST_PITCH, Chord, Key, Numeral
 
 type Section = tuple[Note, ...]

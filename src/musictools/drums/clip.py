@@ -3,8 +3,8 @@
 from fractions import Fraction
 
 from musictools.drums.drum_map import GENERAL_MIDI, DrumMap
-from musictools.drums.pattern import BEATS_PER_BAR, DrumPattern
-from musictools.midi import DRUM_CHANNEL, Clip, Note
+from musictools.drums.pattern import DrumPattern
+from musictools.midi import BEATS_PER_BAR, DRUM_CHANNEL, Clip, Note
 
 HIT_LENGTH = Fraction(1, 4)
 """How long each hit's note lasts, in beats: a 16th. Drum samples usually play to the end

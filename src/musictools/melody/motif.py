@@ -4,11 +4,12 @@ import random
 from collections.abc import Callable
 from fractions import Fraction
 
+from musictools.checks import check_int
 from musictools.feel import vary_velocity
 from musictools.melody.pitch import walk
-from musictools.melody.rhythm import BEATS_PER_BAR, is_strong_beat, note_lengths, onsets
-from musictools.melody.settings import MotifSettings, check_int
-from musictools.midi import Clip, Note
+from musictools.melody.rhythm import is_strong_beat, note_lengths, onsets
+from musictools.melody.settings import MotifSettings
+from musictools.midi import BEATS_PER_BAR, Clip, Note
 from musictools.theory import Key
 
 STRONG_VELOCITY = 100
