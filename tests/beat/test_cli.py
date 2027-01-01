@@ -82,14 +82,17 @@ def test_generate_writes_three_parts_in_a_folder(
     assert beat("--key", "F#", "--style", "trap", "--seed", "7") == 0
 
     folder = Path(TRAP_7)
+    advice = (
+        "One command for each part. "
+        "For another melody, change its --seed; for another 808, add --take 2:"
+    )
     assert written(here) == sorted(f"{TRAP_7}/{part}" for part in PARTS)
     assert capsys.readouterr().out.splitlines() == [
         f"Wrote {folder / 'drums.mid'}",
         f"Wrote {folder / '808.mid'}",
         f"Wrote {folder / 'melody.mid'}",
         "trap-sixteenth-hats beat in F# phrygian: 4 bars at 145 BPM, seed 7",
-        "One command for each part. "
-        "For another melody, change its --seed; for another 808, add --take 2:",
+        advice,
         "  musictools drums generate --preset trap-sixteenth-hats --seed 7",
         '  musictools bass generate --key "F# phrygian" --preset trap-sixteenth-hats --seed 7',
         '  musictools melody generate --key "F# phrygian" --style trap --seed 7',
