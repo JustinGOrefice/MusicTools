@@ -10,7 +10,7 @@ uv sync                               # install the project and dev tools into .
 uv run ruff check --fix && uv run ruff format
 uv run mypy                           # strict
 uv run pytest                         # 80% coverage floor
-uv run pre-commit run --all-files     # lint, types, file checks and secret scan; not the tests
+uv run pre-commit run --all-files     # lint, types, file checks, secrets in staged changes; no tests
 ```
 
 Use `uv add <pkg>` / `uv add --dev <pkg>` to change dependencies; never edit `uv.lock` by

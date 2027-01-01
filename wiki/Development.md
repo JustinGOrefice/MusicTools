@@ -7,7 +7,7 @@ coding-agent conventions.
 
 ```bash
 uv run pre-commit install     # once per clone: hooks run on commit and push
-uv run pre-commit run --all-files   # every hook but the tests, which run on push
+uv run pre-commit run --all-files   # every hook but the tests
 
 uv run ruff check --fix && uv run ruff format
 uv run mypy

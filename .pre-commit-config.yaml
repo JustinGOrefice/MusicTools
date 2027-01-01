@@ -1,6 +1,7 @@
 # Install once per clone with: uv run pre-commit install
 # Run them by hand:            uv run pre-commit run --all-files
-# That leaves out the tests, which run on push, without the coverage floor that CI has.
+# That leaves out the tests, which run on a push that changes Python or TOML files,
+# without the coverage floor that CI has.
 # Run those by hand:           uv run pytest
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
