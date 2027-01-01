@@ -33,6 +33,7 @@ from musictools.theory import (
     Key,
     Numeral,
     Scale,
+    octave_start,
     parse_chord,
     parse_pitch,
     parse_progression,
@@ -62,6 +63,11 @@ ALL_PITCHES = range(LOWEST_PITCH, HIGHEST_PITCH + 1)
 def test_pitch_names_follow_ableton(pitch: int, sharp: str, flat: str) -> None:
     assert pitch_name(pitch) == sharp
     assert pitch_name(pitch, flats=True) == flat
+
+
+@pytest.mark.parametrize("octave", range(-2, 9))
+def test_an_octave_starts_on_its_c(octave: int) -> None:
+    assert octave_start(octave) == parse_pitch(f"C{octave}") == (octave + 2) * 12
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,6 @@ from pathlib import Path
 from musictools.command import (
     HIGHEST_BPM,
     LOWEST_BPM,
-    STYLE_NAMES,
     CommandError,
     bars_text,
     choose_seed,
@@ -22,7 +21,7 @@ from musictools.drums.clip import to_clip
 from musictools.drums.drum_map import GENERAL_MIDI, PADS, DrumMap, load_drum_map
 from musictools.drums.feel import play_preset
 from musictools.drums.pattern import DrumPattern, Instrument
-from musictools.drums.presets import Preset, pick_preset, presets_for
+from musictools.drums.presets import STYLE_NAMES, Preset, pick_preset, presets_for
 from musictools.feel import MAX_SWING, STRAIGHT
 from musictools.midi import midi_bytes
 from musictools.theory import pitch_name

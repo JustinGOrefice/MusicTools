@@ -11,7 +11,7 @@ from musictools.melody.harmony import (
 from musictools.melody.motif import generate_motif
 from musictools.melody.phrase import PHRASE_BARS, Form, generate_phrase, home_pitch_classes
 from musictools.melody.pitch import chord_pitch_classes, stable_pitch_classes, walk
-from musictools.melody.rhythm import BEATS_PER_BAR, Grid, note_lengths, onsets
+from musictools.melody.rhythm import Grid, note_lengths, onsets
 from musictools.melody.settings import MotifSettings
 from musictools.melody.styles import (
     MELODY_STYLE_NAMES,
@@ -20,6 +20,7 @@ from musictools.melody.styles import (
     MelodyStyle,
     generate_melody,
 )
+from musictools.midi import BEATS_PER_BAR
 
 __all__ = [
     "BEATS_PER_BAR",

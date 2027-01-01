@@ -17,7 +17,6 @@ from musictools.drums.feel import (
 from musictools.drums.notation import GRIDS, format_pattern, parse_pattern
 from musictools.drums.pattern import (
     ACCENT,
-    BEATS_PER_BAR,
     GHOST,
     NORMAL,
     DrumPattern,
@@ -33,6 +32,7 @@ from musictools.drums.presets import (
     pick_preset,
     presets_for,
 )
+from musictools.midi import BEATS_PER_BAR
 
 __all__ = [
     "ACCENT",

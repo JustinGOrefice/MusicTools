@@ -14,7 +14,7 @@ from musictools.bass.line import (
 from musictools.command import (
     HIGHEST_BPM,
     LOWEST_BPM,
-    STYLE_NAMES,
+    MAX_COUNT,
     CommandError,
     bars_text,
     choose_seed,
@@ -30,12 +30,10 @@ from musictools.command import (
 )
 from musictools.drums.cli import DEFAULT_BARS, MAX_BARS
 from musictools.drums.feel import play_preset
-from musictools.drums.presets import Preset, pick_preset
+from musictools.drums.presets import STYLE_NAMES, Preset, pick_preset
 from musictools.feel import MAX_SWING, STRAIGHT
 from musictools.midi import Clip, midi_bytes
 from musictools.theory import Key
-
-MAX_COUNT = 100
 
 
 def _key(text: str) -> Key:

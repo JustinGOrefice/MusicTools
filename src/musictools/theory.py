@@ -7,11 +7,13 @@ so MIDI 0 is C-2 and MIDI 127 is G8. Scale degrees count from 0, the tonic.
 import re
 from dataclasses import dataclass
 
+from musictools.checks import check_int
+
 LOWEST_PITCH = 0
 HIGHEST_PITCH = 127
 
 _OCTAVE = 12
-_OCTAVE_OFFSET = 2  # MIDI 0 is in octave -2, so octave n starts at (n + 2) * 12
+_OCTAVE_OFFSET = 2  # MIDI 0 is in octave -2
 _NATURALS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 _LETTERS = "CDEFGAB"
 _SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -26,14 +28,8 @@ TONICS = (
 """The tonics a key can have, spelled as they are accepted and shown."""
 
 
-def _check_int(value: int, what: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{what} must be an int, not {value!r}")
-    return value
-
-
 def _check_pitch(pitch: int) -> int:
-    _check_int(pitch, "a pitch (a MIDI note number)")
+    check_int(pitch, "a pitch (a MIDI note number)")
     if not LOWEST_PITCH <= pitch <= HIGHEST_PITCH:
         raise ValueError(f"pitch must be from {LOWEST_PITCH} to {HIGHEST_PITCH}, not {pitch}")
     return pitch
@@ -56,6 +52,11 @@ def pitch_name(pitch: int, *, flats: bool = False) -> str:
     return f"{names[pitch % _OCTAVE]}{pitch // _OCTAVE - _OCTAVE_OFFSET}"
 
 
+def octave_start(octave: int) -> int:
+    """The MIDI pitch of the C an octave starts on: 60 for octave 3, as middle C is C3."""
+    return (octave + _OCTAVE_OFFSET) * _OCTAVE
+
+
 def parse_pitch(text: str) -> int:
     """The MIDI pitch of a name such as F#3, Bb2 or C-2. Middle C is C3."""
     if not isinstance(text, str):
@@ -65,7 +66,7 @@ def parse_pitch(text: str) -> int:
         raise ValueError(f"{text!r} is not a note name like C3, F#2 or Bb-1")
     letter, accidentals, octave = match.groups()
     pitch = _NATURALS[letter.upper()] + _accidentals(accidentals or "")
-    pitch += (int(octave) + _OCTAVE_OFFSET) * _OCTAVE
+    pitch += octave_start(int(octave))
     if not LOWEST_PITCH <= pitch <= HIGHEST_PITCH:
         raise ValueError(f"{text.strip()} is outside the MIDI range, C-2 to G8")
     return pitch
@@ -206,10 +207,10 @@ class Key:
         above, and negative degrees go below: in C major, degree 7 is the C an octave up
         and degree -1 is the B below.
         """
-        _check_int(degree, "degree")
-        _check_int(octave, "octave")
+        check_int(degree, "degree")
+        check_int(octave, "octave")
         octaves, index = divmod(degree, len(self.scale))
-        root = (octave + _OCTAVE_OFFSET) * _OCTAVE + self.pitch_classes[0]
+        root = octave_start(octave) + self.pitch_classes[0]
         pitch = root + octaves * _OCTAVE + self.scale.intervals[index]
         if not LOWEST_PITCH <= pitch <= HIGHEST_PITCH:
             raise ValueError(
@@ -379,9 +380,9 @@ class Numeral:
     quality: ChordQuality
 
     def __post_init__(self) -> None:
-        if _check_int(self.degree, "degree") not in range(len(_NUMERALS)):
+        if check_int(self.degree, "degree") not in range(len(_NUMERALS)):
             raise ValueError(f"degree must be from 0 (I) to 6 (VII), not {self.degree}")
-        if _check_int(self.shift, "shift") not in {-1, 0, 1}:
+        if check_int(self.shift, "shift") not in {-1, 0, 1}:
             raise ValueError(f"shift must be -1 (flat), 0 or 1 (sharp), not {self.shift}")
         _check_quality(self.quality)
 

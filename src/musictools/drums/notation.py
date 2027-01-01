@@ -12,31 +12,31 @@ triplets, 32 for 32nd notes. Blank lines and lines starting with `#` are skipped
 
 from fractions import Fraction
 
+from musictools.checks import check_int
 from musictools.drums.pattern import (
     ACCENT,
-    BEATS_PER_BAR,
+    ACCENT_FROM,
     GHOST,
+    GHOST_UP_TO,
     NORMAL,
     DrumPattern,
     Hit,
     Instrument,
 )
+from musictools.midi import BEATS_PER_BAR
 
 GRIDS = (16, 12, 24, 32, 48)
 """The grids the formatter tries, in order, when it is not given one."""
 
 REST = "."
 _SYMBOLS = {"x": NORMAL, "X": ACCENT, "o": GHOST}
-_ACCENT_FROM = 115  # velocities this loud or louder print as X
-_GHOST_UP_TO = 75  # velocities this soft or softer print as o
 _BEAT = "|"
 _BAR = "||"
 _LIST_AT_MOST = 5  # off-grid hits named in an error before "and n more"
 
 
 def _check_grid(steps_per_bar: int) -> int:
-    if isinstance(steps_per_bar, bool) or not isinstance(steps_per_bar, int):
-        raise TypeError(f"steps_per_bar must be an int, not {steps_per_bar!r}")
+    check_int(steps_per_bar, "steps_per_bar")
     if steps_per_bar <= 0 or steps_per_bar % BEATS_PER_BAR:
         raise ValueError(f"steps_per_bar must be a positive multiple of 4, not {steps_per_bar}")
     return steps_per_bar
@@ -107,9 +107,9 @@ def _off_grid(pattern: DrumPattern, steps_per_bar: int) -> list[str]:
 
 
 def _symbol(velocity: int) -> str:
-    if velocity >= _ACCENT_FROM:
+    if velocity >= ACCENT_FROM:
         return "X"
-    if velocity <= _GHOST_UP_TO:
+    if velocity <= GHOST_UP_TO:
         return "o"
     return "x"
 
