@@ -192,10 +192,12 @@ def test_chords_over_a_tonic_are_read_in_the_scale_the_seed_picks(
 def test_bpm_is_stored_in_every_part(
     here: Path, capsys: pytest.CaptureFixture[str], bpm: str
 ) -> None:
-    beat("--key", "A minor", "--preset", "crunk-snare-roll", "--seed", "2", "--bpm", bpm)
+    argv = ["--key", "A minor", "--preset", "crunk-snare-roll", "--seed", "2", "--bars", "8"]
+    beat(*argv, "--bpm", bpm)
     out = capsys.readouterr().out
     parts = [here / "crunk-snare-roll-2-A-minor" / part for part in PARTS]
 
+    assert f": 8 bars at {float(bpm):g} BPM, seed 2" in out
     assert {tempo_of(part) for part in parts} == {round(60_000_000 / float(bpm))}
     assert all(f"--bpm {bpm}" in line for line in out.splitlines()[-3:])
     assert remade(here, out) == [part.read_bytes() for part in parts]

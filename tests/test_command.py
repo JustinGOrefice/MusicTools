@@ -22,7 +22,13 @@ def test_a_command_leaves_out_options_that_are_none() -> None:
         ("#kit.toml", '"#kit.toml"'),  # a comment without quotes
         (r"C:\maps\kit.toml", r'"C:\maps\kit.toml"'),  # a POSIX shell drops bare backslashes
         ("", '""'),
+        ("$kits/kit.toml", "'$kits/kit.toml'"),  # double quotes would put a variable in
+        ("kit!.toml", "'kit!.toml'"),
+        ("`kit`.toml", "'`kit`.toml'"),
+        ('7" kit.toml', "'7\" kit.toml'"),
+        ("Jo's kit!.toml", '"Jo\'s kit!.toml"'),
         (0, "0"),
+        (1_000_000, "1000000"),
         (12345678901, "12345678901"),
         (90.0, "90"),
         (142.37, "142.37"),
@@ -35,6 +41,19 @@ def test_a_value_is_typed_so_that_it_reads_back_the_same(value: str | float, typ
     assert command == f"musictools x --y {typed}"
     read = shlex.split(command)[-1]
     assert (read if isinstance(value, str) else float(read)) == value
+
+
+@pytest.mark.parametrize(
+    ("value", "typed"),
+    [("-i-VI-", "=-i-VI-"), ("-my kit.toml", '="-my kit.toml"'), (-1, "=-1")],
+)
+def test_a_value_that_starts_with_a_dash_is_joined_to_its_option(
+    value: str | int, typed: str
+) -> None:
+    command = command_text("x", {"y": value})
+
+    assert command == f"musictools x --y{typed}"
+    assert shlex.split(command)[-1] == f"--y={value}"
 
 
 def test_a_named_clip_keeps_its_notes_length_and_time_signature() -> None:

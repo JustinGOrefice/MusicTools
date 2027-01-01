@@ -25,6 +25,7 @@ MAX_COUNT = 100
 """The most melodies or bass lines one command writes, as `--count` asks for."""
 
 _PLAIN = re.compile(r"[\w./:-]+")  # text every shell reads as it is
+_EXPANDED = re.compile(r'[$`!"]')  # what a shell can change or end early in double quotes
 
 
 class CommandError(Exception):
@@ -103,12 +104,20 @@ def key_name(key: Key) -> str:
 
 
 def _typed(value: str | float) -> str:
-    """An option's value as it is typed on a command line. Text is in double quotes, which
-    every shell takes, unless it needs none. A number is as short as it can be written and
-    still read back as the same value: a rolls setting rounded even in its 7th digit can
-    change the drums' timing."""
+    """An option's value as it is typed on a command line.
+
+    Text that needs quotes is in double ones, which cmd, PowerShell and POSIX shells all
+    take. Text that those could change, such as a path with a `$`, is in single ones, which
+    cmd does not take. Text with an apostrophe as well stays in double ones.
+
+    A number is as short as it can be written and still read back as the same value: a rolls
+    setting rounded even in its 7th digit can change the drums' timing.
+    """
     if isinstance(value, str):
-        return value if _PLAIN.fullmatch(value) else f'"{value}"'
+        if _PLAIN.fullmatch(value):
+            return value
+        quote = "'" if _EXPANDED.search(value) and "'" not in value else '"'
+        return f"{quote}{value}{quote}"
     if isinstance(value, int):
         return str(value)
     short = f"{value:g}"
@@ -117,8 +126,13 @@ def _typed(value: str | float) -> str:
 
 def command_text(command: str, options: Mapping[str, str | float | None]) -> str:
     """A command to type, such as `musictools drums generate --preset lofi-rim --seed 7`,
-    leaving out the options that are None."""
-    given = [f"--{name} {_typed(value)}" for name, value in options.items() if value is not None]
+    leaving out the options that are None. A value that starts with a dash is joined to its
+    option with `=`, so that it is not read as an option itself."""
+    given = [
+        f"--{name}{'=' if str(value).startswith('-') else ' '}{_typed(value)}"
+        for name, value in options.items()
+        if value is not None
+    ]
     return " ".join(["musictools", command, *given])
 
 

@@ -43,15 +43,19 @@ side in the folder `--out` names.
 
 Each file is the same as the one its own command writes, and `beat generate` ends with those
 three commands. Run one on its own, with other options, to change that part and keep the
-rest:
+rest. Put `uv run` in front of it, as for `beat generate`:
+
+```bash
+uv run musictools melody generate --key "F# phrygian" --style trap --seed 8
+```
 
 - **Another melody**: give the `melody` command another `--seed`, or `--count 5` for a few
   to choose from. `--octave` and `--density` change its register and how busy it is.
 - **Another 808**: give the `bass` command `--take 2`, or `--count 5`. Keep its `--seed`:
   that is the drums' seed, and with another one the 808 can miss the kicks.
-- **Other drums**: `--split` writes a file per drum. If you change the drums' `--seed`,
-  `--swing` or `--rolls`, give the `bass` command the same, so that it still plays on the
-  kicks. The melody always swings as its style does.
+- **Other drums**: `--split` writes a file per drum. If you change the drums' `--preset`,
+  `--seed`, `--bars`, `--swing` or `--rolls`, give the `bass` command the same, so that it
+  still plays on the kicks. The melody always swings as its style does.
 
 On their own, the commands name their files as they usually do, and put them in the current
 folder unless you give `--out`.
@@ -61,7 +65,8 @@ See [Drum patterns](Drum-Patterns), [808 bass lines](808-Bass-Lines) and
 
 ## Importing a beat into Ableton Live
 
-1. Make three MIDI tracks: a Drum Rack, an 808 and an instrument for the melody.
+1. Make three MIDI tracks: a drum kit (a preset whose name starts with "Kit", since an
+   empty Drum Rack plays nothing), an 808 and an instrument for the melody.
 2. Set the tempo to the BPM `generate` printed.
 3. Drag each file onto a clip slot on its track, all in the same scene, and launch the scene.
 
