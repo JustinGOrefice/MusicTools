@@ -28,13 +28,13 @@ def test_hit_defaults_and_exact_positions() -> None:
 
 @pytest.mark.parametrize(
     ("make", "error", "message"),
-    [
+    [  # some deliberately wrong types
         (lambda: Hit(-1), ValueError, "position must not be negative"),
-        (lambda: Hit(0.5), TypeError, "position must be an int or a Fraction"),
+        (lambda: Hit(0.5), TypeError, "position must be an int or a Fraction"),  # type: ignore[arg-type]
         (lambda: Hit(True), TypeError, "position must be an int or a Fraction"),
         (lambda: Hit(0, 0), ValueError, "velocity must be from 1 to 127"),
         (lambda: Hit(0, 128), ValueError, "velocity must be from 1 to 127"),
-        (lambda: Hit(0, 100.0), TypeError, "velocity must be an int"),
+        (lambda: Hit(0, 100.0), TypeError, "velocity must be an int"),  # type: ignore[arg-type]
     ],
 )
 def test_bad_hits_are_refused(make: object, error: type[Exception], message: str) -> None:
@@ -60,13 +60,13 @@ def test_patterns_compare_by_value() -> None:
 
 @pytest.mark.parametrize(
     ("make", "error", "message"),
-    [
+    [  # some deliberately wrong types
         (lambda: DrumPattern(0, {}), ValueError, "bars must be at least 1"),
-        (lambda: DrumPattern(1.0, {}), TypeError, "bars must be an int"),
+        (lambda: DrumPattern(1.0, {}), TypeError, "bars must be an int"),  # type: ignore[arg-type]
         (lambda: DrumPattern(1, {KICK: [Hit(4)]}), ValueError, "kick hit at beat 4 is past"),
         (lambda: DrumPattern(1, {KICK: [Hit(1), Hit(1, 50)]}), ValueError, "two kick hits at"),
-        (lambda: DrumPattern(1, {"kick": [Hit(0)]}), TypeError, "keyed by Instrument"),
-        (lambda: DrumPattern(1, {KICK: [0]}), TypeError, "hits must be Hit values"),
+        (lambda: DrumPattern(1, {"kick": [Hit(0)]}), TypeError, "keyed by Instrument"),  # type: ignore[dict-item]
+        (lambda: DrumPattern(1, {KICK: [0]}), TypeError, "hits must be Hit values"),  # type: ignore[list-item]
     ],
 )
 def test_bad_patterns_are_refused(make: object, error: type[Exception], message: str) -> None:

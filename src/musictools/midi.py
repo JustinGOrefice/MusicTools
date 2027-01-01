@@ -79,7 +79,7 @@ class Note:
         return self.start + self.duration
 
 
-def _check_tempo(tempo: float | None) -> float | None:
+def _check_tempo(tempo: float | Fraction | None) -> float | None:
     if tempo is None:
         return None
     if isinstance(tempo, bool) or not isinstance(tempo, numbers.Real):
@@ -131,7 +131,7 @@ class Clip:
         *,
         name: str = "",
         channel: int = 1,
-        tempo: float | None = None,
+        tempo: float | Fraction | None = None,
         time_signature: tuple[int, int] | None = None,
     ) -> None:
         notes_ = tuple(notes)
