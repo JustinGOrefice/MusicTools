@@ -34,7 +34,7 @@ Without `--seed`, a new seed is chosen and printed.
 | `--seed N` | a new one, printed | Any whole number from 0 |
 | `--drum-map FILE` | General MIDI | A [custom drum map](Drum-Patterns#custom-drum-maps) for your kit |
 | `--out FOLDER` | this folder | Where the beat's own folder goes. It is made if it is not there. |
-| `--force` | off | Replace files already there. Without it, if any of the three is there, none is written. |
+| `--force` | off | Replace files already there. If one cannot be replaced, none are. Without it, if any of the three is there, none is written. |
 
 The beat's folder is named after its preset, seed and key, so several beats can sit side by
 side in the folder `--out` names.

@@ -29,7 +29,7 @@ make it again with the same options.
 | `--drum-map FILE` | General MIDI | A [custom drum map](#custom-drum-maps) for your kit |
 | `--out PATH` | `PRESET-SEED.mid` | A path ending in `.mid` names the file. Anything else is a folder, made if it is not there, that the file goes in under its default name. |
 | `--split` | off | A file per drum, like `bap-kick.mid` and `bap-snare.mid`, for separate tracks. Closed and open hats share a file, so a kit that cuts the open hat off with the closed one still does. |
-| `--force` | off | Replace files already there. Without it, nothing is overwritten. |
+| `--force` | off | Replace files already there. If one cannot be replaced, none are. Without it, nothing is overwritten. |
 
 ### Styles
 

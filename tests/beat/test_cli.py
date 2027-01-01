@@ -277,6 +277,23 @@ def test_nothing_is_written_if_any_part_is_there(
     assert len(written(here)) == 3
 
 
+@pytest.mark.parametrize("part", PARTS)
+def test_force_replaces_no_part_if_one_cannot_be(
+    here: Path, capsys: pytest.CaptureFixture[str], part: str
+) -> None:
+    others = [other for other in PARTS if other != part]
+    (here / TRAP_7 / part).mkdir(parents=True)  # a folder, which no file can replace
+    for other in others:
+        (here / TRAP_7 / other).write_bytes(b"old")
+
+    assert beat("--key", "F#", "--style", "trap", "--seed", "7", "--force") == 1
+
+    (error,) = capsys.readouterr().err.splitlines()
+    assert error.startswith(f"musictools: error: cannot write {Path(TRAP_7, part)}: ")
+    assert written(here) == sorted(f"{TRAP_7}/{other}" for other in others)
+    assert {(here / TRAP_7 / other).read_bytes() for other in others} == {b"old"}
+
+
 # What it refuses
 
 
