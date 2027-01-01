@@ -1,9 +1,11 @@
 # Weekly dependency updates.
 #
 # Minor and patch updates, security fixes included, arrive grouped in one pull
-# request per ecosystem, and the dependabot-auto-merge workflow merges it once
-# the required checks pass. Major updates arrive one per pull request and wait
-# for a person to review them.
+# request per ecosystem. For uv and pre-commit, the dependabot-auto-merge workflow
+# turns on its auto-merge: it merges once the owner has approved it, the required
+# checks pass and its branch is up to date with main. Major updates arrive one per
+# pull request. Those, and all updates to GitHub Actions, wait for the owner to
+# review and merge them, for the reasons in that workflow.
 version: 2
 updates:
   - package-ecosystem: uv
