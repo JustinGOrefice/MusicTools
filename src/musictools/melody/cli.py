@@ -218,7 +218,10 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     parser.add_argument(
         "--octave",
         type=whole_number(LOWEST_OCTAVE, HIGHEST_OCTAVE),
-        help="the octave of the lowest tonic, where middle C is C3 (default: the style's)",
+        help=(
+            f"the octave of the lowest tonic, {LOWEST_OCTAVE} to {HIGHEST_OCTAVE}, where middle "
+            f"C is C3; {HIGHEST_OCTAVE} is too high for some keys (default: the style's)"
+        ),
     )
     parser.add_argument(
         "--density",

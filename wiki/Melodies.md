@@ -28,7 +28,7 @@ even when the style chose the scale from a tonic alone.
 | `--chords PROGRESSION` | none | Chords to follow, one a bar, such as `"i VI III VII"` or `"F#m D A E"`: see [Following chords](#following-chords) |
 | `--bars N` | 4 | 4 or 8 |
 | `--bpm BPM` | the style's, or 90 | The tempo stored in the file, 20 to 999 |
-| `--octave N` | the style's | Where the range starts: the tonic in this octave, -2 to 8, numbered as in Live, where middle C is C3. Variations can go up to an octave past the range. |
+| `--octave N` | the style's | Where the range starts: the tonic in this octave, -2 to 7, numbered as in Live, where middle C is C3. Octave 7 works only with the lower tonics in most styles: C to G, or C to E in `drill`. Variations can go up to an octave past the range. |
 | `--density SHARE` | the style's | The share of the rhythm's grid steps open to notes that start one, above 0 to 1. In `jersey-club`, 6 of the 16 steps in a bar are open. |
 | `--seed N` | a new one, printed | Any whole number from 0 |
 | `--count N` | 1 | How many melodies, 1 to 100: see [Several at once](#several-at-once) |

@@ -429,8 +429,8 @@ def test_generate_reports_a_folder_it_cannot_make(
         ("--bars", "four", "'four' is not a whole number"),
         ("--bpm", "19", "must be from 20 to 999, not 19"),
         ("--bpm", "fast", "'fast' is not a number"),
-        ("--octave", "-3", "must be from -2 to 8, not -3"),
-        ("--octave", "9", "must be from -2 to 8, not 9"),
+        ("--octave", "-3", "must be from -2 to 7, not -3"),
+        ("--octave", "8", "must be from -2 to 7, not 8"),
         ("--density", "0", "must be more than 0, so that a note plays"),
         ("--density", "1.5", "must be from 0 to 1, not 1.5"),
         ("--density", "lots", "'lots' is not a number"),
@@ -467,13 +467,21 @@ def test_a_tonic_alone_needs_a_style(here: Path, capsys: pytest.CaptureFixture[s
     assert not written(here)
 
 
+@pytest.mark.parametrize("octave", ["-2", "7"])
+@pytest.mark.parametrize("style", [None, *MELODY_STYLES], ids=str)
+def test_the_lowest_and_highest_octaves_work(here: Path, style: Style | None, octave: str) -> None:
+    chosen = [] if style is None else ["--style", style.value]
+    assert melody("generate", "--key", "C minor", *chosen, "--seed", "1", "--octave", octave) == 0
+    assert len(written(here)) == 1
+
+
 def test_an_octave_too_high_for_the_key_is_reported(
     here: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert melody("generate", "--key", "B major", "--octave", "8") == 1
+    assert melody("generate", "--key", "B major", "--octave", "7") == 1
     assert capsys.readouterr().err == (
-        "musictools: error: B in octave 8 is outside the MIDI range, C-2 to G8; "
-        "choose another octave\n"
+        "musictools: error: a range of 12 semitones from B7 goes past the top of the MIDI "
+        "range; choose a lower octave\n"
     )
     assert not written(here)
 
