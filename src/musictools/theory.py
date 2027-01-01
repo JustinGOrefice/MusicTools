@@ -424,7 +424,7 @@ class Numeral:
         A flat on the third, sixth or seventh of a minor key names the note the key
         already has, so "i bVI bIII bVII" and "i VI III VII" are the same chords.
         """
-        minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004
+        minor = 3 in key.scale.intervals and 4 not in key.scale.intervals  # noqa: PLR2004  (the thirds)
         steps = _MINOR_STEPS if minor else _MAJOR_STEPS
         already_flat = minor and _MINOR_STEPS[self.degree] < _MAJOR_STEPS[self.degree]
         shift = 0 if already_flat and self.shift < 0 else self.shift
