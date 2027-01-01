@@ -12,6 +12,7 @@ from musictools.command import (
     choose_seed,
     file_targets,
     key_name,
+    named_midi,
     number,
     progression,
     report,
@@ -22,7 +23,6 @@ from musictools.drums.presets import Style, presets_for
 from musictools.melody.phrase import PHRASE_BARS
 from musictools.melody.settings import MotifSettings
 from musictools.melody.styles import MELODY_STYLE_NAMES, MELODY_STYLES, Melody, generate_melody
-from musictools.midi import Clip, midi_bytes
 from musictools.theory import SCALES, Key, parse_tonic
 
 DEFAULT_BARS = 4
@@ -33,7 +33,7 @@ PLAIN_TEMPO = 90
 """The tempo of a melody in no style, a middling one for hip hop."""
 
 
-def _key(text: str) -> Key | str:
+def key_or_tonic(text: str) -> Key | str:
     """A key such as "F# minor", or a tonic on its own for the style to choose the scale."""
     with contextlib.suppress(ValueError):
         return parse_tonic(text)
@@ -52,7 +52,8 @@ def _style(text: str) -> Style:
         raise argparse.ArgumentTypeError(message) from None
 
 
-def _bars(text: str) -> int:
+def loop_bars(text: str) -> int:
+    """An option type for a melody's length, 4 or 8 bars."""
     bars = whole_number(0)(text)
     if bars not in PHRASE_BARS:
         raise argparse.ArgumentTypeError(f"must be 4 or 8, not {bars}")
@@ -84,7 +85,7 @@ def _settings(args: argparse.Namespace) -> MotifSettings | None:
     return replace(MotifSettings() if style is None else MELODY_STYLES[style].motif, **given)
 
 
-def _name(melody: Melody, style: Style | None, seed: int) -> str:
+def melody_name(melody: Melody, style: Style | None, seed: int) -> str:
     """What to call a melody: its key, style and seed, which make it again."""
     style_name = [] if style is None else [style.value]
     return "-".join([key_name(melody.key), *style_name, str(seed)])
@@ -107,7 +108,7 @@ def _melodies(args: argparse.Namespace, first: int) -> list[tuple[str, Melody, i
             )
         except ValueError as error:  # an octave outside MIDI, or chords that do not fit
             raise CommandError(str(error)) from None
-        made.append((_name(melody, style, seed), melody, seed))
+        made.append((melody_name(melody, style, seed), melody, seed))
     return made
 
 
@@ -120,12 +121,6 @@ def _scales(_: argparse.Namespace) -> int:
     for name, notes, styles in rows:
         print(f"{name.ljust(widths[0])}  {notes.ljust(widths[1])}  {styles}".rstrip())
     return 0
-
-
-def _clip(melody: Melody, name: str, tempo: float) -> Clip:
-    """The melody's clip as it is written to a file, with its name and a tempo."""
-    clip = melody.clip
-    return Clip(clip.notes, clip.length, name=name, tempo=tempo, time_signature=clip.time_signature)
 
 
 def _summary(args: argparse.Namespace, first: int, tempo: float) -> str:
@@ -148,7 +143,7 @@ def _generate(args: argparse.Namespace) -> int:
         made = _melodies(args, first)
         targets = file_targets(args.out, [name for name, _, _ in made])
         files = [
-            (path, midi_bytes(_clip(melody, name, tempo)))
+            (path, named_midi(melody.clip, name, tempo))
             for path, (name, melody, _) in zip(targets, made, strict=True)
         ]
         write_files(files, force=args.force)
@@ -181,7 +176,7 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--key",
-        type=_key,
+        type=key_or_tonic,
         required=True,
         help=(
             'a key such as "F# minor" or "C phrygian", or with --style just a tonic such as '
@@ -207,7 +202,7 @@ def _add_generate(commands: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     parser.add_argument(
         "--bars",
-        type=_bars,
+        type=loop_bars,
         default=DEFAULT_BARS,
         help=f"length in bars, 4 or 8 (default {DEFAULT_BARS})",
     )

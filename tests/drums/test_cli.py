@@ -25,7 +25,7 @@ from musictools.drums import (
     presets_for,
     to_clip,
 )
-from musictools.drums.cli import _past_the_pads, _split
+from musictools.drums.cli import _split, past_the_pads
 from musictools.midi import TICKS_PER_BEAT, midi_bytes
 
 
@@ -395,7 +395,7 @@ def test_no_reminder_when_every_drum_is_on_a_pad_or_a_map_is_given(
 def test_the_reminder_names_every_drum_past_the_pads_that_plays() -> None:
     pattern = parse_pattern("kick x...\ntambourine ..x.\ncowbell x...\nshaker ....", 4)
 
-    assert _past_the_pads(pattern) == (
+    assert past_the_pads(pattern) == (
         "tambourine and cowbell play F#2 (54) and G#2 (56), past the 16 pads a Drum Rack "
         "shows at first: put sounds on those pads, or map them to others with --drum-map"
     )

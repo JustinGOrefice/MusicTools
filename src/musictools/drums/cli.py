@@ -60,10 +60,15 @@ def _show(args: argparse.Namespace) -> int:
     return 0
 
 
+def drums_name(preset: Preset, seed: int) -> str:
+    """What to call a pattern: its preset and seed, which make it again."""
+    return f"{preset.name}-{seed}"
+
+
 def _target(out: str | None, preset: Preset, seed: int) -> Path:
     """Where the file goes: `--out` if it names a .mid file, or else PRESET-SEED.mid in the
     folder `--out` names, or here without `--out`."""
-    named = Path(f"{preset.name}-{seed}.mid")
+    named = Path(f"{drums_name(preset, seed)}.mid")
     if out is None:
         return named
     return Path(out) / named if names_folder(out) else Path(out)
@@ -95,14 +100,16 @@ def _parts(
     ]
 
 
-def _midi(pattern: DrumPattern, drum_map: DrumMap, name: str, tempo: float) -> bytes:
+def drums_midi(pattern: DrumPattern, drum_map: DrumMap, name: str, tempo: float) -> bytes:
+    """A pattern as the MIDI file written for it, on the notes of a drum map."""
     try:
         return midi_bytes(to_clip(pattern, drum_map, name=name, tempo=tempo))
     except ValueError as error:  # the drum map has no note for an instrument played
         raise CommandError(str(error)) from None
 
 
-def _drum_map(path: Path | None) -> DrumMap:
+def chosen_drum_map(path: Path | None) -> DrumMap:
+    """The drum map `--drum-map` names, or General MIDI without one."""
     if path is None:
         return GENERAL_MIDI
     try:
@@ -113,7 +120,7 @@ def _drum_map(path: Path | None) -> DrumMap:
         raise CommandError(f"bad drum map {error}") from None
 
 
-def _past_the_pads(pattern: DrumPattern) -> str | None:
+def past_the_pads(pattern: DrumPattern) -> str | None:
     """A reminder that drums General MIDI puts past a stock kit's 16 pads need a pad of
     their own, or None if every drum the pattern plays is on one of those pads."""
     past = [
@@ -141,12 +148,12 @@ def _generate(args: argparse.Namespace) -> int:
     preset: Preset = pick_preset(args.style, seed) if args.preset is None else args.preset
     tempo: float = preset.default_tempo if args.bpm is None else args.bpm
     try:
-        drum_map = _drum_map(args.drum_map)
+        drum_map = chosen_drum_map(args.drum_map)
         pattern = play_preset(preset, seed, args.bars, swing=args.swing, rolls=args.rolls)
         target = _target(args.out, preset, seed)
-        made = f"{preset.name}-{seed}"  # the clip's name says how to make it again
+        made = drums_name(preset, seed)  # the clip's name says how to make it again
         files = [
-            (path, _midi(part, drum_map, clip_name, tempo))
+            (path, drums_midi(part, drum_map, clip_name, tempo))
             for path, part, clip_name in _parts(pattern, target, made, split=args.split)
         ]
         write_files(files, force=args.force)
@@ -158,7 +165,7 @@ def _generate(args: argparse.Namespace) -> int:
     if args.seed is None:
         summary += f" (pass --seed {seed} with the same options to make it again)"
     print(summary)
-    reminder = None if args.drum_map else _past_the_pads(pattern)  # a map was made for its kit
+    reminder = None if args.drum_map else past_the_pads(pattern)  # a map was made for its kit
     if reminder:
         print(reminder)
     return 0

@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 
 from musictools import __version__
 from musictools.bass import cli as bass
+from musictools.beat import cli as beat
 from musictools.drums import cli as drums
 from musictools.melody import cli as melody
 
@@ -16,6 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(metavar="COMMAND", required=True)
+    beat.add_parser(commands)
     drums.add_parser(commands)
     melody.add_parser(commands)
     bass.add_parser(commands)

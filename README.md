@@ -19,14 +19,13 @@ Install [uv](https://docs.astral.sh/uv/), then run these commands from the repos
 
 ```bash
 uv sync
-uv run musictools drums generate --preset trap-sparse-kick --seed 7
-uv run musictools melody generate --key "F# minor" --style trap --seed 7
-uv run musictools bass generate --key "F# minor" --preset trap-sparse-kick --seed 7
+uv run musictools beat generate --key "F# minor" --style trap --seed 7
 ```
 
-Each command writes a MIDI file to the current directory. The seed and options let you
-make the same material again; use the same drum preset, seed, length, swing, and rolls for
-matching drums and bass. Start with the [Getting started guide](https://github.com/JustinGOrefice/MusicTools/wiki/Getting-Started)
+This writes matching drums, an 808 line and a melody, as three MIDI files in a folder named
+after the beat. The seed and options let you make the same beat again. It also prints the
+`drums`, `bass` and `melody` commands that make each part, so you can change one and keep
+the rest. Start with the [Getting started guide](https://github.com/JustinGOrefice/MusicTools/wiki/Getting-Started)
 for a walkthrough and DAW import notes.
 
 ## Documentation
@@ -38,6 +37,7 @@ Its pages are maintained in [`wiki/`](wiki) and published from there after chang
 ### Make music
 
 - [Getting started](https://github.com/JustinGOrefice/MusicTools/wiki/Getting-Started)
+- [Whole beats](https://github.com/JustinGOrefice/MusicTools/wiki/Whole-Beats)
 - [Drum patterns](https://github.com/JustinGOrefice/MusicTools/wiki/Drum-Patterns)
 - [Melodies](https://github.com/JustinGOrefice/MusicTools/wiki/Melodies)
 - [808 bass lines](https://github.com/JustinGOrefice/MusicTools/wiki/808-Bass-Lines)
