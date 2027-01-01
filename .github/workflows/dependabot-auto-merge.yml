@@ -1,10 +1,10 @@
 name: Dependabot auto-merge
 
 # Turns on auto-merge for Dependabot's minor and patch updates, so they merge once
-# the owner has approved them and the required checks pass. The approval is the one
-# that .github/rulesets/require-approval.json asks for. Major updates are left for the
-# owner to review and merge. A grouped pull request counts as major if any update in
-# it is.
+# the owner has approved them, the required checks pass and their branch is up to date
+# with main. The approval is the one that .github/rulesets/require-approval.json asks
+# for, and the rest is in protect-main.json. Major updates are left for the owner to
+# review and merge. A grouped pull request counts as major if any update in it is.
 #
 # Updates to GitHub Actions are left for the owner too. The actions are pinned to
 # commits, and an update is new code that runs with this repository's secrets, such
