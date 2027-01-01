@@ -34,7 +34,7 @@ jobs:
       - name: Type check
         run: uv run mypy
       - name: Tests (80% coverage floor)
-        run: uv run pytest
+        run: uv run pytest -n auto
 
   # The tests again on Windows, where paths differ: `--out bap.mid\` names a folder there.
   # Without coverage, as the job above holds it to the floor.
@@ -50,7 +50,7 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - name: Tests
-        run: uv run pytest --no-cov
+        run: uv run pytest --no-cov -n auto
 
   audit:
     name: Audit dependencies

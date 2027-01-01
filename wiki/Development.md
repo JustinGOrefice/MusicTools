@@ -11,8 +11,11 @@ uv run pre-commit run --all-files   # every hook but the tests
 
 uv run ruff check --fix && uv run ruff format
 uv run mypy
-uv run pytest                 # fails below 80% coverage
+uv run pytest -n auto         # in parallel; fails below 80% coverage
 ```
+
+`-n auto` splits the tests between a worker for each processor, up to 8, as CI and the push
+hook do. Leave it out to run a few tests, which start sooner without workers.
 
 CI runs lint, types, the tests and the secret scan again, with CodeQL, a dependency audit
 and a review of changed dependencies.

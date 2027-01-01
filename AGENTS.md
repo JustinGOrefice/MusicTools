@@ -9,7 +9,7 @@ repository. Humans are welcome to read it too.
 uv sync                               # install the project and dev tools into .venv
 uv run ruff check --fix && uv run ruff format
 uv run mypy                           # strict
-uv run pytest                         # 80% coverage floor
+uv run pytest -n auto                 # in parallel; 80% coverage floor
 uv run pre-commit run --all-files     # lint, types, file checks, secrets in staged changes; no tests
 ```
 
